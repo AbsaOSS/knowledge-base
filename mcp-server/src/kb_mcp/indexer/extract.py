@@ -98,6 +98,10 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202
 _SAFE_ANCHOR = re.compile(r"^[A-Za-z][\w:.-]{0,127}$")
 _CODE_LANGUAGE = re.compile(r"(?:^|\s)language-([a-z0-9+#-]{1,20})(?:\s|$)", re.IGNORECASE)
 _HEADING = re.compile(r"^h([1-6])$")
+_HIDING_STYLE = re.compile(
+    r"(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!\s*important\s*)?(?:;|$)", re.I
+)
+"""Only an inline style is seen: the extractor applies no stylesheet."""
 _TEXT = "-text"
 _SAFE_HREF = re.compile(r"^(https?://|mailto:)", re.IGNORECASE)
 
@@ -139,6 +143,22 @@ def _classes(node: LexborNode) -> set[str]:
     return set((node.attributes.get("class") or "").split())
 
 
+def _quote(text: str) -> tuple[str, dict[int, int]]:
+    """Prefix every line with "> ", and map each line's start offset to where the prefixed line starts."""
+    lines, moved, original, prefixed = [], {}, 0, 0
+    for line in text.split("\n"):
+        moved[original] = prefixed
+        quoted = f"> {line}" if line else ">"
+        lines.append(quoted)
+        original += len(line) + 1
+        prefixed += len(quoted) + 1
+    return "\n".join(lines), moved
+
+
+def _hidden_by_style(node: LexborNode) -> bool:
+    return bool(_HIDING_STYLE.search(node.attributes.get("style") or ""))
+
+
 def _content_root(tree: LexborHTMLParser) -> LexborNode:
     """The page's main content: <main>, role=main, <article>, else <body> (which Lexbor always creates)."""
     for selector in ("main", '[role="main"]', "article", "body"):
@@ -172,6 +192,8 @@ class _Extractor:
             or (tag in ("header", "footer") and node.mem_id != self.root.mem_id)
             or "hidden" in node.attributes
             or node.attributes.get("aria-hidden") == "true"
+            or node.attributes.get("role") == "navigation"
+            or _hidden_by_style(node)
             or bool(_classes(node) & HIDDEN_CLASSES)
         )
 
@@ -198,6 +220,8 @@ class _Extractor:
             self.render_table(node)
         elif tag in ("ul", "ol"):
             self.render_list(node, depth)
+        elif tag == "blockquote":
+            self.render_quote(node, depth)
         elif tag != "hr":
             self.render_children(node, depth)
 
@@ -298,8 +322,11 @@ class _Extractor:
     def render_table(self, node: LexborNode) -> None:
         lines = []
         for row in self.table_rows(node):
-            cells = [one_line(self.inline(cell)) for cell in row.iter() if cell.tag in ("td", "th")]
+            cells = [one_line(self.inline(cell)).replace("|", "\\|") for cell in row.iter() if cell.tag in ("td", "th")]
             lines.append(f"| {' | '.join(cells)} |")
+            if len(lines) == 1:
+                # GFM reads a table only after a delimiter row, and always takes the first row as the header.
+                lines.append(f"|{' --- |' * len(cells)}")
         if lines:
             self.append_block("\n".join(lines))
 
@@ -314,6 +341,23 @@ class _Extractor:
             elif child.tag in ("thead", "tbody", "tfoot"):
                 rows.extend(row for row in child.iter() if row.tag == "tr" and not self.hidden(row))
         return rows
+
+    def render_quote(self, node: LexborNode, depth: int) -> None:
+        """Render the quote like any block, then prefix its lines; a heading inside moves with its line."""
+        first_part, start, first_heading = len(self.parts), self.length, len(self.headings)
+        self.render_children(node, depth)
+        rendered = "".join(self.parts[first_part:])
+        body = rendered.lstrip("\n")
+        if not body:
+            return
+        body_start = start + len(rendered) - len(body)
+        quoted, moved = _quote(body)
+        del self.parts[first_part:]
+        self.parts.append(rendered[: len(rendered) - len(body)] + quoted)
+        self.length = body_start + len(quoted)
+        for i in range(first_heading, len(self.headings)):
+            heading, anchor, level, at = self.headings[i]
+            self.headings[i] = (heading, anchor, level, body_start + moved[at - body_start])
 
     def render_list(self, node: LexborNode, depth: int) -> None:
         ordered = node.tag == "ol"

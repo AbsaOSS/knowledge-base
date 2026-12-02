@@ -23,7 +23,7 @@ def test_renders_headings_paragraphs_lists_tables_and_code_as_markdown() -> None
         "## List\n\n"
         "- one\n- two\n  - nested\n\n"
         "1. first\n2. second\n\n"
-        "| Key | Value |\n| a | 1 |\n\n"
+        "| Key | Value |\n| --- | --- |\n| a | 1 |\n\n"
         "```py\ndef f():\n    return 1\n```\n\n"
         "```mermaid\nflowchart LR\n  a --> b\n```"
     )
@@ -55,6 +55,37 @@ def test_drops_scripts_navigation_hidden_content_and_the_knowledge_base_masthead
     </body>"""
 
     assert extract_document(html).text == "Visible text."
+
+
+def test_drops_navigation_landmarks_and_content_hidden_by_an_inline_style() -> None:
+    html = """<main>
+      <div role="navigation">Menu</div>
+      <p style="display: none">gone</p><p style="color:red; VISIBILITY:hidden !important">invisible</p>
+      <p style="display:block">Visible text.</p>
+    </main>"""
+
+    assert extract_document(html).text == "Visible text."
+
+
+def test_a_table_is_valid_markdown_even_when_a_cell_holds_a_pipe() -> None:
+    html = "<main><table><tr><td>Flag</td><td>Values</td></tr><tr><td>mode</td><td>a | b</td></tr></table></main>"
+
+    assert extract_document(html).text == "| Flag | Values |\n| --- | --- |\n| mode | a \\| b |"
+
+
+def test_a_blockquote_is_quoted_and_a_heading_inside_it_keeps_its_section() -> None:
+    html = """<main>
+      <p>Before.</p>
+      <blockquote><p>Quoted.</p><blockquote><p>Nested.</p></blockquote><h3 id="q">Note</h3><p>Tail.</p></blockquote>
+      <h2 id="after">After</h2><p>End.</p>
+    </main>"""
+
+    document = extract_document(html)
+
+    assert document.text == ("Before.\n\n> Quoted.\n>\n> > Nested.\n>\n> ### Note\n>\n> Tail.\n\n## After\n\nEnd.")
+    note, after = document.sections
+    assert document.text[note.start : note.end] == "> ### Note\n>\n> Tail.\n\n"
+    assert document.text[after.start : after.end] == "## After\n\nEnd."
 
 
 def test_strips_control_zero_width_and_bidi_override_characters() -> None:
