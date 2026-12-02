@@ -6,7 +6,17 @@ adapter that needs I/O (a search cluster, say) can use a blocking client there.
 
 from typing import Protocol
 
-from kb_mcp.domain import App, Document, DocumentFilter, IndexInfo, Page, PageRequest, SearchHit, SearchQuery
+from kb_mcp.domain import (
+    App,
+    Document,
+    DocumentFilter,
+    DocumentSummary,
+    IndexInfo,
+    Page,
+    PageRequest,
+    SearchHit,
+    SearchQuery,
+)
 
 
 class DocumentRepository(Protocol):
@@ -18,7 +28,7 @@ class DocumentRepository(Protocol):
 
     def get(self, uri: str) -> Document | None: ...
 
-    def list_documents(self, document_filter: DocumentFilter, page: PageRequest) -> Page[Document]:
+    def list_documents(self, document_filter: DocumentFilter, page: PageRequest) -> Page[DocumentSummary]:
         """Documents in canonical order (app, then route). Raises InvalidCursorError."""
         ...
 

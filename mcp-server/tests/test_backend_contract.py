@@ -74,6 +74,18 @@ def test_filters_documents(backend: Backend, document_filter: DocumentFilter, ur
     assert [document.uri for document in page.items] == uris
 
 
+def test_lists_each_document_with_its_text_length_but_not_its_text(backend: Backend) -> None:
+    documents, _ = backend
+
+    listed = documents.list_documents(DocumentFilter(), PageRequest(limit=50)).items
+
+    for summary in listed:
+        document = documents.get(summary.uri)
+        assert document is not None
+        assert summary.size == len(document.text)
+    assert not any(hasattr(summary, "text") for summary in listed)
+
+
 def test_gets_a_document_with_its_sections(backend: Backend) -> None:
     documents, _ = backend
 

@@ -14,6 +14,7 @@ from kb_mcp.domain import (
     App,
     Document,
     DocumentFilter,
+    DocumentSummary,
     IndexInfo,
     InvalidOffsetError,
     PageRequest,
@@ -141,13 +142,13 @@ class KnowledgeBase:
                 description=document.description,
                 tags=list(document.tags),
                 section=document.section,
-                size=len(document.text),
+                size=document.size,
             )
             for document in page.items
         ]
         return DocumentList(total=page.total, documents=documents, next_cursor=page.next_cursor)
 
-    def all_documents(self) -> Iterator[Document]:
+    def all_documents(self) -> Iterator[DocumentSummary]:
         """Every document in canonical order, a catalog page at a time so the corpus is never held whole."""
         cursor: str | None = None
         while True:
@@ -202,13 +203,13 @@ class KnowledgeBase:
             raise UnknownDocumentError(uri)
         return document
 
-    def _app_name(self, document: Document) -> str:
+    def _app_name(self, document: Document | DocumentSummary) -> str:
         return self._app_names.get(document.app, document.app)
 
-    def _link(self, document: Document) -> str:
+    def _link(self, document: Document | DocumentSummary) -> str:
         return self.public_url(document.route) or document.route
 
-    def _public(self, document: Document) -> PublicDocument:
+    def _public(self, document: Document | DocumentSummary) -> PublicDocument:
         return PublicDocument(
             uri=document.uri,
             title=document.title,

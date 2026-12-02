@@ -20,6 +20,7 @@ from kb_mcp.domain import (
     App,
     Document,
     DocumentFilter,
+    DocumentSummary,
     EmptyQueryError,
     IndexInfo,
     Page,
@@ -61,8 +62,11 @@ _GET = f"SELECT {_DOCUMENT_COLUMNS} FROM documents d WHERE d.uri = :uri"
 _BY_IDS = f"SELECT {_DOCUMENT_COLUMNS} FROM documents d WHERE d.id IN (SELECT value FROM json_each(:ids))"
 _LIST_WHERE = f"{_FILTERS} AND (:title IS NULL OR instr(kb_fold(d.title), kb_fold(:title)) > 0)"
 _LIST_COUNT = f"SELECT count(*) FROM documents d WHERE {_LIST_WHERE}"
+_SUMMARY_COLUMNS = (
+    "d.uri, d.app, d.route, d.title, d.description, d.tags, d.section, d.source_version, length(d.text) AS size"
+)
 _LIST_PAGE = (
-    f"SELECT {_DOCUMENT_COLUMNS} FROM documents d WHERE {_LIST_WHERE} "
+    f"SELECT {_SUMMARY_COLUMNS} FROM documents d WHERE {_LIST_WHERE} "
     "ORDER BY d.app, d.route LIMIT :limit OFFSET :offset"
 )
 _SEARCH_MATCHES = f"FROM search JOIN documents d ON d.id = search.rowid WHERE search MATCH :match AND {_FILTERS}"
@@ -174,7 +178,7 @@ class SqliteDocuments:
         row = connection.execute(_GET, {"uri": uri}).fetchone()
         return None if row is None else _documents(connection, [row])[0]
 
-    def list_documents(self, document_filter: DocumentFilter, page: PageRequest) -> Page[Document]:
+    def list_documents(self, document_filter: DocumentFilter, page: PageRequest) -> Page[DocumentSummary]:
         print_ = fingerprint(
             self._index.info.content_hash, "list", document_filter.app, document_filter.tag, document_filter.title
         )
@@ -183,7 +187,7 @@ class SqliteDocuments:
         connection = self._index.connection()
         total = connection.execute(_LIST_COUNT, parameters).fetchone()[0]
         rows = connection.execute(_LIST_PAGE, {**parameters, "limit": page.limit, "offset": offset}).fetchall()
-        return Page(_documents(connection, rows), total, next_cursor(offset, page.limit, total, print_))
+        return Page([_summary(row) for row in rows], total, next_cursor(offset, page.limit, total, print_))
 
 
 class SqliteSearch:
@@ -259,6 +263,20 @@ def _documents(connection: sqlite3.Connection, rows: list[sqlite3.Row]) -> list[
         )
         for row in rows
     ]
+
+
+def _summary(row: sqlite3.Row) -> DocumentSummary:
+    return DocumentSummary(
+        uri=row["uri"],
+        app=row["app"],
+        route=row["route"],
+        title=row["title"],
+        description=row["description"],
+        size=row["size"],
+        tags=tuple(json.loads(row["tags"])),
+        section=row["section"],
+        source_version=row["source_version"],
+    )
 
 
 def _hit(document: Document, terms: list[str], score: float) -> SearchHit:

@@ -49,6 +49,22 @@ class Document:
 
 
 @dataclass(frozen=True, slots=True)
+class DocumentSummary:
+    """A document as the catalog lists it: its text is left in the index, and only its length comes along."""
+
+    uri: str
+    app: str
+    route: str
+    title: str
+    description: str
+    size: int
+    """Length of the text in code points."""
+    tags: tuple[str, ...] = ()
+    section: str | None = None
+    source_version: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class IndexInfo:
     content_hash: str
     indexed_at: str
