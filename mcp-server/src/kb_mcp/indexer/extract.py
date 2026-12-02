@@ -31,7 +31,6 @@ DROPPED = frozenset(
         "object",
         "embed",
         "nav",
-        "aside",
         "form",
         "button",
         "input",
@@ -92,6 +91,10 @@ BLOCK_LEVEL = frozenset(
 
 HIDDEN_CLASSES = frozenset(["kb-shell", "kb-anchor", "headerlink", "md-sidebar", "sidebar", "toc"])
 """Chrome marked by class: the knowledge base's own masthead, and docs generators' anchors and sidebars."""
+
+LANDMARKS = frozenset(["header", "footer", "aside"])
+"""The page's banner, footer and sidebar, unless inside sectioning content: there they belong to it."""
+SECTIONING = frozenset(["article", "aside", "main", "nav", "section"])
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
 """C0 controls, DEL, zero-width characters and bidi overrides/isolates."""
@@ -159,6 +162,19 @@ def _hidden_by_style(node: LexborNode) -> bool:
     return bool(_HIDING_STYLE.search(node.attributes.get("style") or ""))
 
 
+def _is_page_landmark(node: LexborNode) -> bool:
+    """ARIA's rule: a header, footer or aside is a page landmark unless it sits inside sectioning content.
+
+    That keeps an article's own header (often its <h1>) and a callout box (Starlight's <aside>).
+    """
+    ancestor = node.parent
+    while ancestor is not None:
+        if ancestor.tag in SECTIONING or ancestor.attributes.get("role") == "main":
+            return False
+        ancestor = ancestor.parent
+    return True
+
+
 def _content_root(tree: LexborHTMLParser) -> LexborNode:
     """The page's main content: <main>, role=main, <article>, else <body> (which Lexbor always creates)."""
     for selector in ("main", '[role="main"]', "article", "body"):
@@ -189,7 +205,7 @@ class _Extractor:
         tag = node.tag
         return (
             (tag in DROPPED and not _is_checkbox(node))
-            or (tag in ("header", "footer") and node.mem_id != self.root.mem_id)
+            or (tag in LANDMARKS and node.mem_id != self.root.mem_id and _is_page_landmark(node))
             or "hidden" in node.attributes
             or node.attributes.get("aria-hidden") == "true"
             or node.attributes.get("role") == "navigation"

@@ -57,6 +57,30 @@ def test_drops_scripts_navigation_hidden_content_and_the_knowledge_base_masthead
     assert extract_document(html).text == "Visible text."
 
 
+def test_a_header_inside_the_content_keeps_the_page_heading() -> None:
+    html = """<html><head><title>Intro | Site</title></head><body>
+      <header>Site banner</header>
+      <main><article>
+        <header><h1 id="intro">Introduction</h1></header><p>Body.</p><footer>Updated today</footer>
+      </article></main>
+    </body></html>"""
+
+    document = extract_document(html)
+
+    assert document.title == "Introduction"
+    assert document.text == "# Introduction\n\nBody.\n\nUpdated today"
+    assert document.sections[0].anchor == "intro"
+
+
+def test_an_aside_inside_the_content_is_indexed_and_a_page_sidebar_is_not() -> None:
+    callout = '<p>Deploy with care.</p><aside class="starlight-aside"><p>Never run this in production.</p></aside>'
+
+    in_a_section = extract_document(f"<body><aside>Sidebar links</aside><section>{callout}</section></body>")
+    in_a_main_role = extract_document(f'<body><div role="main">{callout}</div></body>')
+
+    assert in_a_section.text == in_a_main_role.text == "Deploy with care.\n\nNever run this in production."
+
+
 def test_drops_navigation_landmarks_and_content_hidden_by_an_inline_style() -> None:
     html = """<main>
       <div role="navigation">Menu</div>
