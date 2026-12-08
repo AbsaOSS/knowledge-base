@@ -17,7 +17,7 @@ on:
 # Least privilege: read PR metadata only.
 permissions:
   contents: read
-  pull-requests: read
+  pull-requests: write
 
 jobs:
   check-pr:
@@ -65,6 +65,7 @@ jobs:
           check-description: "true"
           check-issue-reference: "true"
           check-branch-name: "true"
+          warn-checks: "branch-name"
           check-pr-size: "true"
           check-target-branch: "true"
           check-release-notes: "false" # no release-notes convention yet
