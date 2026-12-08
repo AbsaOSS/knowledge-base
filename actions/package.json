@@ -22,7 +22,7 @@
     "markdown-it-anchor": "10.1.0",
     "markdown-it-footnote": "4.0.0",
     "markdown-it-task-lists": "2.1.1",
-    "mermaid": "12.4.0",
+    "mermaid": "12.4.1",
     "postcss": "8.5.34",
     "sanitize-html": "2.18.2",
     "yaml": "2.9.1"
