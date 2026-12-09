@@ -211,6 +211,9 @@ function copyAsset(src, dest) {
 }
 
 async function build() {
+  // Fail before any download. Astro checks the same files again when it bundles
+  // them: it resolves against process.cwd(), which is ROOT because step 3 runs it
+  // with `cwd: ROOT`.
   if (isTelemetryBuild()) {
     loadTelemetryConfig(ROOT);
     shellAdapterPath(ROOT);

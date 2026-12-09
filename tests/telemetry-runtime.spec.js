@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { UwtBroadcastTelemetrySink } from '@absaoss-cps/ui-watchtower';
 import { startTelemetry } from '../src/scripts/telemetry.js';
 import { telemetry as compiledOut } from '../src/scripts/telemetry-off.js';
 import { readFileSync } from 'node:fs';
@@ -198,12 +199,35 @@ for (const config of [null, { ...identity, enabled: false }, { enabled: 'malform
   });
 }
 
-test('a page without the knowledge base shell reports failure to the host shell', () => {
+test('a page without the knowledge base shell reports failure to the host shell, once per activation', () => {
   const h = harness();
   h.doc.shell = false;
   const instance = startTelemetry(h.win, h.doc, h.connectShell);
+  h.pageLoad();
+  h.doc.dispatchEvent(new Event('DOMContentLoaded'));
   expect(h.state.readiness).toEqual(['failed']);
+  h.swap(h.prepare());
+  h.pageLoad();
+  expect(h.state.readiness).toEqual(['failed', 'failed']);
+  h.doc.shell = true;
+  h.swap(h.prepare('/knowledge-base/', '/knowledge-base/user-guide/'));
+  h.pageLoad();
+  expect(h.state.readiness).toEqual(['failed', 'failed', 'ready']);
   instance.dispose();
+});
+
+test('a throwing engine disposal does not throw, and the realm can start again', () => {
+  const h = harness();
+  const dispose = UwtBroadcastTelemetrySink.prototype.dispose;
+  restores.push(() => { UwtBroadcastTelemetrySink.prototype.dispose = dispose; });
+  UwtBroadcastTelemetrySink.prototype.dispose = () => { throw new Error('engine-bug'); };
+  const instance = startTelemetry(h.win, h.doc, h.connectShell);
+  expect(() => instance.dispose()).not.toThrow();
+  expect(h.state.warnings).toHaveLength(1);
+  UwtBroadcastTelemetrySink.prototype.dispose = dispose;
+  const next = startTelemetry(h.win, h.doc, h.connectShell);
+  expect(next).not.toBe(instance);
+  next.dispose();
 });
 
 test('a throwing shell adapter degrades to running without a shell', () => {

@@ -109,10 +109,15 @@ export function startTelemetry(win, doc, connectShell) {
     dispose() {
       if (disposed) return;
       disposed = true;
+      // First, so a failure below cannot keep this realm from starting again.
+      delete win[KEY];
       listeners.forEach((remove) => remove());
       shell?.dispose();
-      engine.dispose();
-      delete win[KEY];
+      try {
+        engine.dispose();
+      } catch {
+        win.console.warn('[KB telemetry] Telemetry disposal failed');
+      }
     },
   };
   win[KEY] = controller;
@@ -120,13 +125,13 @@ export function startTelemetry(win, doc, connectShell) {
 
   const activate = () => {
     if (disposed || !activationPending || preparing) return;
+    activationPending = false;
     if (!doc.querySelector('#kb-masthead')) {
       shell.failed();
       return;
     }
     shell.ready();
     activated = true;
-    activationPending = false;
   };
   listen(doc, 'astro:before-preparation', (event) => {
     if (disposed) return;
