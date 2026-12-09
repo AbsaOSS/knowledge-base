@@ -15,22 +15,36 @@ let opening;
 
 document.addEventListener('astro:before-preparation', (event) => {
   const preparation = /** @type {PreparationEvent} */ (event);
-  const library = preparation.to.pathname.replace(/\/$/, '') === BASE_PATH;
+  const path = preparation.to.pathname;
+  // The router follows any same-origin link, also one out of the knowledge base.
+  if (path !== BASE_PATH && !path.startsWith(`${BASE_PATH}/`)) return;
+  const library = path.replace(/\/$/, '') === BASE_PATH;
   const scenario = telemetry.scenarios.start({
     name: 'kb-page-open',
     route: library ? `${BASE_PATH}/` : `${BASE_PATH}/:app/*`,
   });
   scenario.step('fetch');
   opening = { scenario, signal: preparation.signal, swapped: false };
-  // Astro aborts a navigation when a newer one starts.
-  preparation.signal.addEventListener('abort', () => scenario.cancel({ reason: 'superseded' }), { once: true });
+  /** Ends this page open, unless it already ended or a newer one replaced it. */
+  const end = (/** @type {() => void} */ settle) => {
+    if (opening?.scenario !== scenario) return;
+    opening = undefined;
+    settle();
+  };
+  // Astro aborts a navigation when a newer one starts, even one that has just finished.
+  preparation.signal.addEventListener('abort', () => end(() => scenario.cancel({ reason: 'superseded' })), { once: true });
   const loader = preparation.loader;
   preparation.loader = async () => {
-    await loader();
+    try {
+      await loader();
+    } catch (error) {
+      end(() => scenario.fail({ reason: 'loader-error' }));
+      throw error;
+    }
     // Astro could not use the answer (not HTML, a page without the ClientRouter
     // such as a 404, or a failed fetch) and hands the link to the browser.
     if (preparation.defaultPrevented && !preparation.signal.aborted) {
-      scenario.incomplete({ reason: 'browser-fallback' });
+      end(() => scenario.incomplete({ reason: 'browser-fallback' }));
     }
   };
 });

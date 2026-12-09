@@ -85,6 +85,36 @@ test.describe('Opening a page', () => {
       ['success', null, 'guide-mirror'],
     ]);
   });
+
+  test('a loader that throws records a failure, and the next page still opens', async ({ page }) => {
+    const [frame] = fragmentFrames(page);
+    // Capturing, so it runs before the knowledge base's listener, which then wraps this loader.
+    await frame.evaluate(() => document.addEventListener('astro:before-preparation', (event) => {
+      event.loader = () => Promise.reject(new Error('loader-bug'));
+    }, { capture: true, once: true }));
+    await page.locator('a.kb-card[href="/knowledge-base/user-guide/"]').click();
+    await expect.poll(() => outcomes(page)).toEqual([['failure', 'loader-error', null]]);
+    await page.locator('a.kb-card[href="/knowledge-base/guide-mirror/"]').click();
+    await expect.poll(() => outcomes(page)).toEqual([
+      ['failure', 'loader-error', null],
+      ['success', null, 'guide-mirror'],
+    ]);
+  });
+
+  test('a link out of the knowledge base records no page open', async ({ page }) => {
+    const held = [];
+    await page.route((url) => url.pathname === '/elsewhere/', (route) => {
+      if (route.request().resourceType() !== 'fetch') return route.continue();
+      held.push(route);
+    });
+    const [frame] = fragmentFrames(page);
+    await frame.evaluate(() => document.body.append(
+      Object.assign(document.createElement('a'), { id: 'kb-test-out', href: '/elsewhere/', textContent: 'Out' })));
+    await page.locator('#kb-test-out').click();
+    await expect.poll(() => held.length).toBe(1);
+    await page.locator('a.kb-card[href="/knowledge-base/guide-mirror/"]').click();
+    await expect.poll(() => outcomes(page)).toEqual([['success', null, 'guide-mirror']]);
+  });
 });
 
 test.describe('Library card clicks', () => {

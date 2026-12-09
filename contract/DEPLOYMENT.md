@@ -102,9 +102,11 @@ Events (declared in `src/telemetry.schema.ts`):
   are the shell's; the knowledge base records none itself.
 - `kb-page-open` under `{namespace}.scenario`: opening a page inside the
   knowledge base, from the click to the new page being active, with steps
-  `fetch` and `render`. Not the first page of a visit, which is the shell's.
+  `fetch` and `render`. Not the first page of a visit, which is the shell's,
+  and not a link that leaves `/knowledge-base/`.
   `route` is `/knowledge-base/` or `/knowledge-base/:app/*`; on success,
   metadata `app` is the slug of the app that opened. Outcomes: `success`;
+  `failure` with `reason: loader-error` when the router's page loader throws;
   `incomplete` with `reason: browser-fallback` when the router hands the link
   to the browser (a missing page, a non-HTML link, a failed fetch); `abandoned`
   with `reason: superseded` when a newer click came first. A page still
