@@ -53,4 +53,7 @@ export function isHeadlessBuild(env = process.env) {
  * same answer within one build, and an environment variable that changed
  * halfway would silently produce a dist/ assembled from two registries.
  */
-export const REGISTRY_FILE = process.env.KB_REGISTRY?.trim() || 'apps.json';
+// `typeof process`: browser code imports this module too (BASE_PATH, in
+// page-open-telemetry.js). A production build turns `process.env` into `{}`, but
+// under `astro dev` the browser has no `process` and this line would throw.
+export const REGISTRY_FILE = (typeof process !== 'undefined' && process.env.KB_REGISTRY?.trim()) || 'apps.json';
