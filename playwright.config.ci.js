@@ -14,6 +14,7 @@
 // 404. The build + serve here is hermetic (vendored fixture, no token/network).
 
 import { defineConfig, devices } from '@playwright/test';
+import { FRAGMENT_BUILD_ENV } from './playwright.config.js';
 
 export default defineConfig({
   testDir: './tests',
@@ -31,8 +32,10 @@ export default defineConfig({
 
   webServer: {
     command: 'node scripts/setup-test-apps.mjs && npm run build:headless && npm run serve:test',
+    env: FRAGMENT_BUILD_ENV,
     port: 3000,
-    reuseExistingServer: !process.env.CI,
+    // Never reuse: a server already on :3000 may have been built without FRAGMENT_BUILD_ENV.
+    reuseExistingServer: false,
     timeout: 240_000,
     stdout: 'pipe',
     stderr: 'pipe',
