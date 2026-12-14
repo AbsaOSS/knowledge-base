@@ -95,7 +95,6 @@ export function startTelemetry(win, doc, connectShell) {
   const engine = createEngine(shell ? readConfig(win, doc) : undefined, shell?.channelName);
   const listeners = [];
   let disposed = false;
-  let activated = false;
   let activationPending = true;
   // The navigation being prepared: an earlier page-load must not report its page ready before it is swapped in.
   let preparing;
@@ -131,7 +130,6 @@ export function startTelemetry(win, doc, connectShell) {
       return;
     }
     shell.ready();
-    activated = true;
   };
   listen(doc, 'astro:before-preparation', (event) => {
     if (disposed) return;
@@ -149,9 +147,6 @@ export function startTelemetry(win, doc, connectShell) {
   // without that fix neither event may come, and nothing is disposed.
   listen(win, 'unload', () => controller.dispose());
   listen(win, 'web-fragment-unmount', () => controller.dispose());
-  listen(doc, 'DOMContentLoaded', () => {
-    if (!activated) activate();
-  });
-  if (doc.readyState !== 'loading') activate();
+  if (doc.readyState === 'complete') activate();
   return controller;
 }

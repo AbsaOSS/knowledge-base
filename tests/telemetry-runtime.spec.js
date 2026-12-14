@@ -163,9 +163,23 @@ test('reports readiness once per page activation and emits nothing of its own', 
   instance.dispose();
 });
 
+test('initial readiness waits for Astro page-load after the app initializes', () => {
+  const h = harness();
+  h.doc.readyState = 'interactive';
+  h.doc.shell = false;
+  const instance = startTelemetry(h.win, h.doc, h.connectShell);
+
+  expect(h.state.readiness).toEqual([]);
+  h.doc.shell = true;
+  h.pageLoad();
+  expect(h.state.readiness).toEqual(['ready']);
+  instance.dispose();
+});
+
 test('an old page-load cannot report a navigation that has not swapped yet', () => {
   const h = harness();
   const instance = startTelemetry(h.win, h.doc, h.connectShell);
+  h.pageLoad();
   const first = h.prepare();
   const second = h.prepare('/knowledge-base/', '/knowledge-base/user-guide/');
   h.swap(first);
@@ -180,6 +194,7 @@ test('an old page-load cannot report a navigation that has not swapped yet', () 
 test('going back to the current page before the next one arrives still reports readiness', () => {
   const h = harness();
   const instance = startTelemetry(h.win, h.doc, h.connectShell);
+  h.pageLoad();
   h.prepare('/knowledge-base/user-guide/', '/knowledge-base/');
   const back = h.prepare('/knowledge-base/', '/knowledge-base/');
   h.swap(back);
@@ -244,6 +259,7 @@ test('a throwing shell callback does not interrupt telemetry or disposal', () =>
   const instance = startTelemetry(h.win, h.doc, (win) => ({
     ...h.connectShell(win), ready: failing, dispose: failing,
   }));
+  h.pageLoad();
   instance.telemetry.bi.track('kb-test-event');
   expect(h.state.records.map((record) => record.payload.eventName)).toEqual(['kb-test-event']);
   expect(() => instance.dispose()).not.toThrow();
