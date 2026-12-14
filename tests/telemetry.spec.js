@@ -121,6 +121,16 @@ test.describe('Library card clicks', () => {
   const cardClicks = async (page) => (await records(page))
     .filter((record) => record.payload?.eventName === 'kb-app-card-clicked');
 
+  test('middle clicks record one card event; right clicks record none', async ({ page }) => {
+    await gotoBoundFragment(page);
+    await expect.poll(() => readiness(page)).toEqual(['ready']);
+    const card = page.locator('a.kb-card[href="/knowledge-base/user-guide/"]');
+    await card.dispatchEvent('auxclick', { button: 2, bubbles: true });
+    await card.click({ button: 'middle' });
+    await expect.poll(async () => (await cardClicks(page)).length).toBe(1);
+    expect((await cardClicks(page))[0].payload.metadata).toEqual({ app: 'user-guide' });
+  });
+
   test('each click records the app it opens, once, also after the Library was swapped back in', async ({ page }) => {
     await gotoBoundFragment(page);
     await expect.poll(() => readiness(page)).toEqual(['ready']);
