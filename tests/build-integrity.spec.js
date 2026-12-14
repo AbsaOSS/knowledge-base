@@ -42,6 +42,10 @@ test('telemetry configuration uses escaped metadata, not inline scripts', () => 
   expect(Object.keys(config).sort()).toEqual(['application', 'enabled', 'environment', 'eventNamespace', 'version']);
   expect(config.application).toBe('knowledge-base');
   expect(config.version).toMatch(SOURCE_VERSION);
+  expect(metadata(read('index.html'))['kb-telemetry-page']).toEqual({ page: '/' });
+  expect(metadata(read('user-guide/index.html'))['kb-telemetry-page']).toEqual({ app: 'user-guide', page: '/' });
+  expect(metadata(read('user-guide/docs/customising/index.html'))['kb-telemetry-page'])
+    .toEqual({ app: 'user-guide', page: 'docs/customising' });
 });
 
 /** Every file with the extension under dir, recursively. */
@@ -105,6 +109,21 @@ test.describe('Build integrity', () => {
     expect(html).toContain('Guide Mirror');
     expect(html).toContain('href="/knowledge-base/user-guide/"');
     expect(html).toContain('href="/knowledge-base/guide-mirror/"');
+  });
+
+  test('every app has one Library card that names its slug for telemetry', () => {
+    const cards = [];
+    const walk = (node) => {
+      const attrs = Object.fromEntries((node.attrs ?? []).map(({ name, value }) => [name, value]));
+      if (node.tagName === 'a' && attrs.class?.split(/\s+/).includes('kb-card')) cards.push(attrs);
+      for (const child of node.childNodes ?? []) walk(child);
+    };
+    walk(parse(read('index.html')));
+    for (const card of cards) {
+      expect(card['data-kb-app'], `card ${card.href}`).toBe(card.href.match(/^\/knowledge-base\/([a-z0-9-]+)\/$/)?.[1]);
+    }
+    const registered = JSON.parse(read('_kb/pages.json')).apps.map((app) => app.slug);
+    expect(cards.map((card) => card['data-kb-app']).sort()).toEqual(registered.sort());
   });
 
   test('sub-app pages are marked headless and carry the knowledge base CSS', () => {

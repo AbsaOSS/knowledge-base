@@ -84,18 +84,19 @@ function connect(win, connectShell) {
 }
 
 /**
- * @param {Window} win
+ * @param {Window & typeof globalThis} win
  * @param {Document} doc
  * @param {(win: Window) => null | { channelName?: string, ready(): void, failed(): void, dispose?(): void }} connectShell
  *   Deployment-supplied: detects the host shell this page runs in and reports readiness to it.
+ * @param {(win: Window & typeof globalThis, doc: Document, telemetry: ReturnType<typeof uwtCreateTelemetry>, startedAt: number) => () => void} [initializePageTelemetry]
  */
-export function startTelemetry(win, doc, connectShell) {
+export function startTelemetry(win, doc, connectShell, initializePageTelemetry) {
   if (win[KEY]) return win[KEY];
+  const startedAt = Date.now();
   const shell = connect(win, connectShell);
   const engine = createEngine(shell ? readConfig(win, doc) : undefined, shell?.channelName);
   const listeners = [];
   let disposed = false;
-  let activated = false;
   let activationPending = true;
   // The navigation being prepared: an earlier page-load must not report its page ready before it is swapped in.
   let preparing;
@@ -122,6 +123,7 @@ export function startTelemetry(win, doc, connectShell) {
   };
   win[KEY] = controller;
   if (!shell) return controller;
+  if (initializePageTelemetry) listeners.push(initializePageTelemetry(win, doc, engine.telemetry, startedAt));
 
   const activate = () => {
     if (disposed || !activationPending || preparing) return;
@@ -131,7 +133,6 @@ export function startTelemetry(win, doc, connectShell) {
       return;
     }
     shell.ready();
-    activated = true;
   };
   listen(doc, 'astro:before-preparation', (event) => {
     if (disposed) return;
@@ -149,9 +150,6 @@ export function startTelemetry(win, doc, connectShell) {
   // without that fix neither event may come, and nothing is disposed.
   listen(win, 'unload', () => controller.dispose());
   listen(win, 'web-fragment-unmount', () => controller.dispose());
-  listen(doc, 'DOMContentLoaded', () => {
-    if (!activated) activate();
-  });
-  if (doc.readyState !== 'loading') activate();
+  if (doc.readyState === 'complete') activate();
   return controller;
 }

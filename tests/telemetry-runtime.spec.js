@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { UwtBroadcastTelemetrySink } from '@absaoss-cps/ui-watchtower';
 import { startTelemetry } from '../src/scripts/telemetry.js';
+import { startPageOpenTelemetry } from '../src/scripts/page-open-telemetry.js';
 import { telemetry as compiledOut } from '../src/scripts/telemetry-off.js';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,7 +17,7 @@ test.afterEach(() => {
   restores.length = 0;
 });
 
-function harness({ config = identity, channel = 'private-test-channel' } = {}) {
+function harness({ config = identity, channel = 'private-test-channel', page = null } = {}) {
   const state = { records: [], readiness: [], shellDisposals: 0, warnings: [], channels: [] };
   const timers = new Map();
   let nextTimer = 0;
@@ -63,6 +64,9 @@ function harness({ config = identity, channel = 'private-test-channel' } = {}) {
     shell: true,
     querySelector(selector) {
       if (selector === '#kb-masthead') return this.shell ? {} : null;
+      if (selector === 'meta[name="kb-telemetry-page"]') {
+        return page === null ? null : { getAttribute: () => JSON.stringify(page) };
+      }
       if (selector !== 'meta[name="kb-telemetry"]' || config === null) return null;
       return { getAttribute: () => JSON.stringify(config) };
     },
@@ -97,6 +101,54 @@ test('initializes once per realm, and again after disposal', () => {
   expect(remount).not.toBe(first);
   expect(h.state.channels).toHaveLength(2);
   remount.dispose();
+});
+
+test('initial page tracking waits for activation and does not replay on HMR', () => {
+  const h = harness({ page: { app: 'user-guide', page: 'docs/customising' } });
+  h.doc.readyState = 'interactive';
+  const instance = startTelemetry(h.win, h.doc, h.connectShell, startPageOpenTelemetry);
+  expect(h.state.records).toEqual([]);
+  h.doc.dispatchEvent(new Event('DOMContentLoaded'));
+  expect(h.state.records).toEqual([]);
+  h.pageLoad();
+  h.pageLoad();
+  const scenarios = () => h.state.records.filter(({ eventType }) => eventType === 'com.kb-test.scenario');
+  expect(scenarios()).toHaveLength(1);
+  expect(scenarios()[0].payload).toMatchObject({
+    status: 'success', stepCount: 0,
+    metadata: { app: 'user-guide', page: 'docs/customising', navigationType: 'initial' },
+  });
+  instance.dispose();
+  const remount = startTelemetry(h.win, h.doc, h.connectShell, startPageOpenTelemetry);
+  h.pageLoad();
+  expect(scenarios()).toHaveLength(1);
+  remount.dispose();
+});
+
+test('late initial tracking records the Library once', () => {
+  const h = harness({ page: { page: '/' } });
+  const instance = startTelemetry(h.win, h.doc, h.connectShell, startPageOpenTelemetry);
+  h.pageLoad();
+  expect(h.state.records.filter(({ eventType }) => eventType === 'com.kb-test.scenario').map(({ payload }) => ({
+    status: payload.status, route: payload.route, metadata: payload.metadata,
+  }))).toEqual([{ status: 'success', route: '/knowledge-base/', metadata: { page: '/', navigationType: 'initial' } }]);
+  instance.dispose();
+  expect(h.timers.size).toBe(0);
+});
+
+test('unmount abandons an initial scenario and removes page instrumentation', () => {
+  const h = harness({ page: { app: 'user-guide', page: '/' } });
+  h.doc.readyState = 'interactive';
+  startTelemetry(h.win, h.doc, h.connectShell, startPageOpenTelemetry);
+  h.win.dispatchEvent(new Event('web-fragment-unmount'));
+  const scenarios = () => h.state.records.filter(({ eventType }) => eventType === 'com.kb-test.scenario');
+  expect(scenarios().map(({ payload }) => payload.status)).toEqual(['abandoned']);
+  h.prepare();
+  h.pageLoad();
+  expect(scenarios()).toHaveLength(1);
+  expect(h.state.readiness).toEqual([]);
+  expect(h.state.channels[0].closed).toBe(true);
+  expect(h.timers.size).toBe(0);
 });
 
 test('exposes the shared Watchtower API, forwarded with the deployment identity', () => {
@@ -163,9 +215,23 @@ test('reports readiness once per page activation and emits nothing of its own', 
   instance.dispose();
 });
 
+test('initial readiness waits for Astro page-load after the app initializes', () => {
+  const h = harness();
+  h.doc.readyState = 'interactive';
+  h.doc.shell = false;
+  const instance = startTelemetry(h.win, h.doc, h.connectShell);
+
+  expect(h.state.readiness).toEqual([]);
+  h.doc.shell = true;
+  h.pageLoad();
+  expect(h.state.readiness).toEqual(['ready']);
+  instance.dispose();
+});
+
 test('an old page-load cannot report a navigation that has not swapped yet', () => {
   const h = harness();
   const instance = startTelemetry(h.win, h.doc, h.connectShell);
+  h.pageLoad();
   const first = h.prepare();
   const second = h.prepare('/knowledge-base/', '/knowledge-base/user-guide/');
   h.swap(first);
@@ -180,6 +246,7 @@ test('an old page-load cannot report a navigation that has not swapped yet', () 
 test('going back to the current page before the next one arrives still reports readiness', () => {
   const h = harness();
   const instance = startTelemetry(h.win, h.doc, h.connectShell);
+  h.pageLoad();
   h.prepare('/knowledge-base/user-guide/', '/knowledge-base/');
   const back = h.prepare('/knowledge-base/', '/knowledge-base/');
   h.swap(back);
@@ -244,6 +311,7 @@ test('a throwing shell callback does not interrupt telemetry or disposal', () =>
   const instance = startTelemetry(h.win, h.doc, (win) => ({
     ...h.connectShell(win), ready: failing, dispose: failing,
   }));
+  h.pageLoad();
   instance.telemetry.bi.track('kb-test-event');
   expect(h.state.records.map((record) => record.payload.eventName)).toEqual(['kb-test-event']);
   expect(() => instance.dispose()).not.toThrow();

@@ -95,8 +95,57 @@ and the same event namespace. The shell owns RUM, credentials, session/user
 identity and page views; KB never calls a credential endpoint or changes user
 identity.
 
-The knowledge base sends no events of its own yet. Future events are declared
-in `src/telemetry.schema.ts`.
+Events (declared in `src/telemetry.schema.ts`):
+
+- `kb-app-card-clicked` under `{namespace}.bi`: a Library card was clicked.
+  Metadata is only `app`, the registered slug of the app it opens. Page views
+  are the shell's; the knowledge base records none itself.
+- `kb-page-open` under `{namespace}.scenario`: opening a page inside the
+  knowledge base, including the first page of a visit, but not a link that
+  leaves `/knowledge-base/` or a hash-only/no-op navigation.
+  Metadata identifies the destination: `app` is its registered slug (omitted
+  for the Library), and `page` is its canonical, build-generated app-relative
+  path, such as `docs/kb/onboarding`, or `/` for an app root/the Library.
+  `navigationType` distinguishes:
+  - `initial`: first landing in a new page/fragment realm, including direct
+    nested links and the Library. Measures **KB bootstrap-to-ready**, not the
+    full host/network load; there are no `fetch`/`render` steps.
+  - `app-entry`: client navigation from the Library or another app into an app.
+  - `in-app`: client navigation between documents in the same app.
+  - `library`: client navigation from an app back to the Library catalog.
+
+  The last three measure navigation-to-ready with `fetch` and `render` steps.
+  `fromApp`, when present, is the registered slug of the app the visitor was
+  viewing before this navigation. Library-to-app navigation has no `fromApp`;
+  app-to-app and app-to-Library navigation record it alongside the destination
+  identity.
+  A new page/fragment realm records a new `initial` event; duplicate page-load
+  notifications or hot reload do not replay it. No separate timing field is
+  needed. The shell still owns end-to-end initial access timing and RUM page views.
+  If a host recreates the fragment after client navigation, that new activation
+  is reported separately as `initial`, not hidden as a duplicate.
+
+  `route` is the **destination route template**: `/knowledge-base/` for the Library,
+  `/knowledge-base/:app/` for an app root, or `/knowledge-base/:app/*` for a
+  nested document. It describes the requested destination even if its page
+  loader fails. These are aggregate metric dimensions, not document identifiers;
+  use metadata `app`/`page` to distinguish destinations and `fromApp` to identify
+  the source app. Page paths and app slugs are event metadata, not metric dimensions.
+  Destination metadata is attached once a valid document is available, including
+  for non-success outcomes; failures before a document arrives do not invent it.
+  Outcomes: `success`;
+  `failure` with `reason: loader-error` when the router's page loader throws;
+  `failure` with `reason: invalid-page-identity` if the activated page's
+  canonical identity is missing or invalid (also logged as a warning);
+  `incomplete` with `reason: browser-fallback` when the router hands the link
+  to the browser (a missing page, a non-HTML link, a failed fetch); `abandoned`
+  with `reason: superseded` when a newer click came first. A page still
+  opening when the shell removes the knowledge base is `abandoned` if the
+  shell sends `web-fragment-unmount` (see above); otherwise it is not recorded.
+
+This adds initial events and changes `route` from the starting page to the
+destination page: dashboards must account for the changed counts and route
+semantics, and group by `navigationType` when comparing durations.
 
 No document text/title, query/hash, full URL, search text or raw errors are
 captured by KB. The shell's own SDK may attach its standard RUM envelope; the shell's
