@@ -14,6 +14,14 @@ import { defineConfig, devices } from '@playwright/test';
  * Tests drive the HOST origin (:4201); the fragment is reached through it on a
  * single origin, exactly as in production.
  */
+
+/** How the :3000 fragment is built, here and in playwright.config.ci.js. */
+export const FRAGMENT_BUILD_ENV = {
+  KB_TELEMETRY: 'true',
+  KB_TELEMETRY_CONFIG: 'tests/fixtures/telemetry/enabled.json',
+  KB_SHELL_ADAPTER: 'tests/fixtures/shell/kb-shell.mjs',
+};
+
 export default defineConfig({
   testDir: './tests',
   // Each of these targets a different server and has its own config:
@@ -41,8 +49,10 @@ export default defineConfig({
       // Generate the hermetic registry, build the fragment from the prebuilt
       // docs example, then serve it on :3000.
       command: 'node scripts/setup-test-apps.mjs && npm run build:headless && npm run serve:test',
+      env: FRAGMENT_BUILD_ENV,
       port: 3000,
-      reuseExistingServer: !process.env.CI,
+      // Never reuse: a server already on :3000 may have been built without FRAGMENT_BUILD_ENV.
+      reuseExistingServer: false,
       timeout: 240_000,
       stdout: 'pipe',
       stderr: 'pipe',
