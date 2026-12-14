@@ -120,12 +120,19 @@ test.describe('Opening a page', () => {
     await expect.poll(async () => (await pageOpens(page)).length).toBe(1);
     const [frame] = fragmentFrames(page);
     await frame.evaluate(() => {
-      for (const [id, href] of [['kb-test-noop', '/knowledge-base/user-guide/'],
-        ['kb-test-hash', '/knowledge-base/user-guide/#example']]) {
-        document.body.append(Object.assign(document.createElement('a'), { id, href, textContent: id }));
-      }
+      window.__kbTestNoopLoaded = false;
+      document.addEventListener('astro:page-load', () => { window.__kbTestNoopLoaded = true; }, { once: true });
+      document.body.append(Object.assign(document.createElement('a'), {
+        id: 'kb-test-noop', href: '/knowledge-base/user-guide/', textContent: 'Same page',
+      }));
     });
     await page.locator('#kb-test-noop').click();
+    // Astro reloads a same-page link without a hash, replacing the injected links.
+    await expect.poll(() => frame.evaluate(() => window.__kbTestNoopLoaded)).toBe(true);
+    expect(await pageOpens(page)).toHaveLength(1);
+    await frame.evaluate(() => document.body.append(Object.assign(document.createElement('a'), {
+      id: 'kb-test-hash', href: '/knowledge-base/user-guide/#example', textContent: 'Hash only',
+    })));
     await page.locator('#kb-test-hash').click();
     expect(await pageOpens(page)).toHaveLength(1);
     await frame.evaluate(() => document.body.append(Object.assign(document.createElement('a'), {
