@@ -5,6 +5,47 @@ const records = (page) => page.evaluate(() => window.__kbTelemetryTest.events);
 const readiness = (page) => page.evaluate(() => window.__kbTelemetryTest.readiness);
 const fragmentFrames = (page) => page.frames().filter((frame) => frame.name() === 'wf:knowledge-base');
 
+test('a direct nested landing records one initial page open without a card click', async ({ page }) => {
+  await gotoBoundFragment(page, '/knowledge-base/user-guide/docs/customising/?filter=private#example');
+  await expect.poll(() => readiness(page)).toEqual(['ready']);
+  const scenarios = () => records(page).then(events => events
+    .filter(({ payload }) => payload?.scenarioName === 'kb-page-open').map(({ payload }) => payload));
+  await expect.poll(scenarios).toHaveLength(1);
+  expect((await scenarios())[0]).toMatchObject({
+    status: 'success', route: '/knowledge-base/:app/*',
+    metadata: { app: 'user-guide', page: 'docs/customising', navigationType: 'initial' },
+    stepCount: 0,
+  });
+  expect((await records(page)).filter(({ payload }) => payload?.eventName === 'kb-app-card-clicked')).toEqual([]);
+  const [frame] = fragmentFrames(page);
+  await frame.evaluate(() => document.dispatchEvent(new Event('astro:page-load')));
+  expect(await scenarios()).toHaveLength(1);
+});
+
+test('nested documents carry distinct canonical identities and in-app navigation types', async ({ page }) => {
+  await gotoBoundFragment(page, '/knowledge-base/user-guide/');
+  await expect.poll(() => readiness(page)).toEqual(['ready']);
+  const scenarios = () => records(page).then(events => events
+    .filter(({ payload }) => payload?.scenarioName === 'kb-page-open').map(({ payload }) => payload));
+  await page.locator('a[href="/knowledge-base/user-guide/docs/"]').first().click();
+  await expect.poll(scenarios).toHaveLength(2);
+  const [frame] = fragmentFrames(page);
+  await frame.evaluate(() => document.body.append(Object.assign(document.createElement('a'), {
+    id: 'kb-test-nested', href: '/knowledge-base/user-guide/docs/customising/?filter=private#example', textContent: 'Next',
+  })));
+  await page.locator('#kb-test-nested').click();
+  await expect.poll(scenarios).toHaveLength(3);
+  const [initial, docs, customising] = await scenarios();
+  expect(initial.metadata).toEqual({ app: 'user-guide', page: '/', navigationType: 'initial' });
+  expect(docs).toMatchObject({
+    route: '/knowledge-base/:app/', metadata: { app: 'user-guide', page: 'docs', navigationType: 'in-app' },
+  });
+  expect(customising).toMatchObject({
+    route: '/knowledge-base/:app/*',
+    metadata: { app: 'user-guide', page: 'docs/customising', navigationType: 'in-app' },
+  });
+});
+
 test('reports shell readiness once per activation and records no page views of its own', async ({ page }) => {
   await gotoBoundFragment(page);
   await expect.poll(() => readiness(page)).toEqual(['ready']);
@@ -24,6 +65,11 @@ test('reports shell readiness once per activation and records no page views of i
   await waitForFragmentReady(page);
   // The adapter hears exactly one outcome per page activation, never a duplicate.
   await expect.poll(() => readiness(page)).toEqual(Array(5).fill('ready'));
+  const initial = (await records(page)).filter(({ payload }) => payload?.scenarioName === 'kb-page-open' &&
+    payload.metadata?.navigationType === 'initial');
+  expect(initial.map(({ payload }) => payload.metadata)).toEqual([
+    { page: '/', navigationType: 'initial' }, { page: '/', navigationType: 'initial' },
+  ]);
   expect((await records(page)).filter((record) => record.payload?.eventName !== 'kb-app-card-clicked' &&
     record.payload?.scenarioName !== 'kb-page-open')).toEqual([]);
 });
@@ -31,7 +77,8 @@ test('reports shell readiness once per activation and records no page views of i
 test.describe('Opening a page', () => {
   const pageOpens = async (page) => (await records(page))
     .filter((record) => record.payload?.scenarioName === 'kb-page-open')
-    .map((record) => record.payload);
+    .map((record) => record.payload)
+    .filter(({ metadata }) => metadata?.navigationType !== 'initial');
   const outcomes = async (page) => (await pageOpens(page))
     .map(({ status, reason, metadata }) => [status, reason ?? null, metadata?.app ?? null]);
   const fetchOf = (slug) => (url) => url.pathname.endsWith(`/knowledge-base/${slug}/`);
@@ -56,10 +103,65 @@ test.describe('Opening a page', () => {
     await expect.poll(async () => (await pageOpens(page)).length).toBe(2);
 
     const [doc, library] = await pageOpens(page);
-    expect(doc).toMatchObject({ status: 'success', route: '/knowledge-base/:app/*', metadata: { app: 'user-guide' } });
+    expect(doc).toMatchObject({
+      status: 'success', route: '/knowledge-base/',
+      metadata: { app: 'user-guide', page: '/', navigationType: 'app-entry' },
+    });
     expect(doc.steps.map((step) => step.name)).toEqual(expect.arrayContaining(['fetch', 'render']));
-    expect(library).toMatchObject({ status: 'success', route: '/knowledge-base/' });
+    expect(library).toMatchObject({
+      status: 'success', route: '/knowledge-base/:app/',
+      metadata: { page: '/', navigationType: 'library' },
+    });
     expect(library.metadata?.app).toBeUndefined();
+  });
+
+  test('cross-app entry and history revisits describe destinations without hash/no-op events', async ({ page }) => {
+    await page.locator('a.kb-card[href="/knowledge-base/user-guide/"]').click();
+    await expect.poll(async () => (await pageOpens(page)).length).toBe(1);
+    const [frame] = fragmentFrames(page);
+    await frame.evaluate(() => {
+      for (const [id, href] of [['kb-test-noop', '/knowledge-base/user-guide/'],
+        ['kb-test-hash', '/knowledge-base/user-guide/#example']]) {
+        document.body.append(Object.assign(document.createElement('a'), { id, href, textContent: id }));
+      }
+    });
+    await page.locator('#kb-test-noop').click();
+    await page.locator('#kb-test-hash').click();
+    expect(await pageOpens(page)).toHaveLength(1);
+    await frame.evaluate(() => document.body.append(Object.assign(document.createElement('a'), {
+      id: 'kb-test-cross-app', href: '/knowledge-base/guide-mirror/docs/', textContent: 'Other app',
+    })));
+    await page.locator('#kb-test-cross-app').click();
+    await expect.poll(async () => (await pageOpens(page)).length).toBe(2);
+    expect((await pageOpens(page))[1]).toMatchObject({
+      route: '/knowledge-base/:app/',
+      metadata: { app: 'guide-mirror', page: 'docs', navigationType: 'app-entry' },
+    });
+    await page.goBack();
+    await expect.poll(async () => (await pageOpens(page)).length).toBe(3);
+    expect((await pageOpens(page))[2].metadata)
+      .toEqual({ app: 'user-guide', page: '/', navigationType: 'app-entry' });
+    await page.goForward();
+    await expect.poll(async () => (await pageOpens(page)).length).toBe(4);
+    expect((await pageOpens(page))[3].metadata)
+      .toEqual({ app: 'guide-mirror', page: 'docs', navigationType: 'app-entry' });
+  });
+
+  test('missing destination identity fails explicitly without inventing a page', async ({ page }) => {
+    await page.route(fetchOf('user-guide'), async (route) => {
+      if (route.request().resourceType() !== 'fetch') return route.continue();
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text())
+        .replace(/<meta\b[^>]*name="kb-telemetry-page"[^>]*>/g, '') });
+    });
+    const warnings = [];
+    page.on('console', message => {
+      if (message.type() === 'warning') warnings.push(message.text());
+    });
+    await page.locator('a.kb-card[href="/knowledge-base/user-guide/"]').click();
+    await expect.poll(() => outcomes(page)).toEqual([['failure', 'invalid-page-identity', null]]);
+    expect(warnings).toContain('[KB telemetry] Missing or invalid page identity');
+    await expect.poll(async () => (await readiness(page)).length).toBe(2);
   });
 
   test('an answer Astro cannot use records a browser fallback', async ({ page }) => {
@@ -71,6 +173,7 @@ test.describe('Opening a page', () => {
     await page.locator('a.kb-card[href="/knowledge-base/user-guide/"]').click();
     await expect.poll(() => received
       .filter(({ payload }) => payload.scenarioName === 'kb-page-open')
+      .filter(({ payload }) => payload.metadata?.navigationType !== 'initial')
       .map(({ payload }) => [payload.status, payload.reason]))
       .toEqual([['incomplete', 'browser-fallback']]);
   });

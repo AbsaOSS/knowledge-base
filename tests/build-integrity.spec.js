@@ -42,6 +42,10 @@ test('telemetry configuration uses escaped metadata, not inline scripts', () => 
   expect(Object.keys(config).sort()).toEqual(['application', 'enabled', 'environment', 'eventNamespace', 'version']);
   expect(config.application).toBe('knowledge-base');
   expect(config.version).toMatch(SOURCE_VERSION);
+  expect(metadata(read('index.html'))['kb-telemetry-page']).toEqual({ page: '/' });
+  expect(metadata(read('user-guide/index.html'))['kb-telemetry-page']).toEqual({ app: 'user-guide', page: '/' });
+  expect(metadata(read('user-guide/docs/customising/index.html'))['kb-telemetry-page'])
+    .toEqual({ app: 'user-guide', page: 'docs/customising' });
 });
 
 /** Every file with the extension under dir, recursively. */

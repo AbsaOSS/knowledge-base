@@ -1,64 +1,127 @@
 // @ts-check
-// (so `astro check` holds the scenario and step names to src/telemetry.schema.ts)
-//
-// How long opening a page inside the knowledge base takes, and whether it
-// works: from the click to the new page being active, per app. The first page
-// of a visit is the host shell's to measure; this covers every page after it.
-import { telemetry } from 'kb-telemetry';
 import { BASE_PATH } from '../utils/config.js';
 
 /** @typedef {import('astro:transitions/client').TransitionBeforePreparationEvent} PreparationEvent */
 /** @typedef {import('astro:transitions/client').TransitionBeforeSwapEvent} SwapEvent */
+/** @typedef {{ app?: string, page: string }} PageIdentity */
 
-/** @type {{ scenario: import('@absaoss-cps/ui-watchtower').UwtScenario, signal: AbortSignal, swapped: boolean } | undefined} */
-let opening;
+const INITIAL = Symbol.for('knowledge-base.telemetry.initial-page');
 
-document.addEventListener('astro:before-preparation', (event) => {
-  const preparation = /** @type {PreparationEvent} */ (event);
-  const path = preparation.to.pathname;
-  // The router follows any same-origin link, also one out of the knowledge base.
-  if (path !== BASE_PATH && !path.startsWith(`${BASE_PATH}/`)) return;
-  const library = path.replace(/\/$/, '') === BASE_PATH;
-  const scenario = telemetry.scenarios.start({
-    name: 'kb-page-open',
-    route: library ? `${BASE_PATH}/` : `${BASE_PATH}/:app/*`,
-  });
-  scenario.step('fetch');
-  opening = { scenario, signal: preparation.signal, swapped: false };
-  /** Ends this page open, unless it already ended or a newer one replaced it. */
-  const end = (/** @type {() => void} */ settle) => {
-    if (opening?.scenario !== scenario) return;
+/** @param {Document} doc @returns {PageIdentity | undefined} */
+function pageIdentity(doc) {
+  const content = doc.querySelector('meta[name="kb-telemetry-page"]')?.getAttribute('content');
+  if (!content) return undefined;
+  try {
+    const value = JSON.parse(content);
+    if (value && typeof value.page === 'string' &&
+        (value.app === undefined || typeof value.app === 'string')) {
+      return value.app ? { app: value.app, page: value.page } : { page: value.page };
+    }
+  } catch {
+    // The caller reports a missing/invalid identity when settling the page.
+  }
+  return undefined;
+}
+
+/** @param {PageIdentity | undefined} page */
+function routeTemplate(page) {
+  if (!page?.app) return `${BASE_PATH}/`;
+  return page.page === '/' ? `${BASE_PATH}/:app/` : `${BASE_PATH}/:app/*`;
+}
+
+/**
+ * @param {Window & typeof globalThis} win
+ * @param {Document} doc
+ * @param {import('@absaoss-cps/ui-watchtower').UwtTelemetry} telemetry
+ * @param {number} startedAt
+ */
+export function startPageOpenTelemetry(win, doc, telemetry, startedAt) {
+  /** @type {{ scenario: import('@absaoss-cps/ui-watchtower').UwtScenario, signal?: AbortSignal, swapped: boolean, initial: boolean, from?: PageIdentity } | undefined} */
+  let opening;
+  if (!Reflect.get(win, INITIAL)) {
+    // Retained through HMR/disposal, but a genuine new fragment realm starts anew.
+    Reflect.set(win, INITIAL, true);
+    opening = {
+      scenario: telemetry.scenarios.start({
+        name: 'kb-page-open', route: routeTemplate(pageIdentity(doc)), startedAt,
+        metadata: { navigationType: 'initial', ...pageIdentity(doc) },
+      }),
+      swapped: true, initial: true,
+    };
+  }
+
+  /** @param {Document} destination */
+  const describe = (destination) => {
+    if (!opening) return false;
+    const page = pageIdentity(destination);
+    if (!page) return false;
+    const navigationType = opening.initial ? 'initial' : !page.app ? 'library' :
+      page.app === opening.from?.app ? 'in-app' : 'app-entry';
+    opening.scenario.setData({ ...page, navigationType });
+    return true;
+  };
+
+  const pageLoad = () => {
+    if (!opening?.swapped) return;
+    const { scenario } = opening;
+    const valid = describe(doc);
     opening = undefined;
-    settle();
-  };
-  // Astro aborts a navigation when a newer one starts, even one that has just finished.
-  preparation.signal.addEventListener('abort', () => end(() => scenario.cancel({ reason: 'superseded' })), { once: true });
-  const loader = preparation.loader;
-  preparation.loader = async () => {
-    try {
-      await loader();
-    } catch (error) {
-      end(() => scenario.fail({ reason: 'loader-error' }));
-      throw error;
-    }
-    // Astro could not use the answer (not HTML, a page without the ClientRouter
-    // such as a 404, or a failed fetch) and hands the link to the browser.
-    if (preparation.defaultPrevented && !preparation.signal.aborted) {
-      end(() => scenario.incomplete({ reason: 'browser-fallback' }));
+    if (!valid) {
+      win.console.warn('[KB telemetry] Missing or invalid page identity');
+      scenario.fail({ reason: 'invalid-page-identity' });
+    } else {
+      scenario.complete();
     }
   };
-});
 
-document.addEventListener('astro:before-swap', (event) => {
-  if (opening?.signal !== /** @type {SwapEvent} */ (event).signal) return;
-  opening.swapped = true;
-  opening.scenario.step('render');
-});
+  /** @param {Event} event */
+  const prepare = (event) => {
+    const preparation = /** @type {PreparationEvent} */ (event);
+    const path = preparation.to.pathname;
+    if (path !== BASE_PATH && !path.startsWith(`${BASE_PATH}/`)) return;
+    if (path === preparation.from.pathname && preparation.to.search === preparation.from.search) return;
+    opening?.scenario.cancel({ reason: 'superseded' });
+    const from = pageIdentity(doc);
+    const scenario = telemetry.scenarios.start({ name: 'kb-page-open', route: routeTemplate(from) });
+    scenario.step('fetch');
+    opening = { scenario, from, signal: preparation.signal, swapped: false, initial: false };
+    const end = (/** @type {() => void} */ settle) => {
+      if (opening?.scenario !== scenario) return;
+      opening = undefined;
+      settle();
+    };
+    preparation.signal.addEventListener('abort', () => end(() => scenario.cancel({ reason: 'superseded' })), { once: true });
+    const loader = preparation.loader;
+    preparation.loader = async () => {
+      try {
+        await loader();
+      } catch (error) {
+        end(() => scenario.fail({ reason: 'loader-error' }));
+        throw error;
+      }
+      if (opening?.scenario === scenario && preparation.newDocument) describe(preparation.newDocument);
+      if (preparation.defaultPrevented && !preparation.signal.aborted) {
+        end(() => scenario.incomplete({ reason: 'browser-fallback' }));
+      }
+    };
+  };
 
-document.addEventListener('astro:page-load', () => {
-  if (!opening?.swapped) return;
-  const { scenario } = opening;
-  opening = undefined;
-  const app = document.querySelector('#kb-masthead')?.getAttribute('data-kb-app');
-  scenario.complete(app ? { metadata: { app } } : undefined);
-});
+  /** @param {Event} event */
+  const swap = (event) => {
+    const swapped = /** @type {SwapEvent} */ (event);
+    if (!opening || opening.initial || opening.signal !== swapped.signal) return;
+    describe(swapped.newDocument);
+    opening.swapped = true;
+    opening.scenario.step('render');
+  };
+
+  doc.addEventListener('astro:before-preparation', prepare);
+  doc.addEventListener('astro:before-swap', swap);
+  doc.addEventListener('astro:page-load', pageLoad);
+  if (doc.readyState === 'complete') pageLoad();
+  return () => {
+    doc.removeEventListener('astro:before-preparation', prepare);
+    doc.removeEventListener('astro:before-swap', swap);
+    doc.removeEventListener('astro:page-load', pageLoad);
+  };
+}

@@ -43,6 +43,7 @@ const atAppRoot = !props.fileRelDir;
   headless={appHeadless}
   bodyClass={parts?.bodyClass ?? ''}
   flexBody={!!props.iframe || !!props.singlePage}
+  telemetryPage={{ app: slug, page: props.routePath.slice(slug.length + 1) || '/' }}
 >
   {parts && <Fragment slot="head" set:html={parts.headHtml} />}
 

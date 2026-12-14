@@ -52,7 +52,11 @@ Telemetry is excluded from builds by default. With `KB_TELEMETRY=true` the
 build includes UI Watchtower (`@absaoss-cps/ui-watchtower`), connects to a host
 shell's Watchtower receiver and reports readiness to the shell. It counts
 Library card clicks (`kb-app-card-clicked`) and times each page opened inside
-it (`kb-page-open`); page views are the shell's.
+it (`kb-page-open`), including direct landings. Scenario metadata identifies the
+canonical app-relative `page`, `app`, and `navigationType` (`initial`, `app-entry`,
+`in-app`, or `library`). Initial timing is KB bootstrap-to-ready; subsequent
+timing is navigation-to-ready. RUM page views and end-to-end initial access timing
+remain the shell's.
 The deployment supplies which shell that is and the telemetry identity; see
 [deployment configuration](contract/DEPLOYMENT.md#optional-telemetry).
 

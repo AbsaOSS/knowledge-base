@@ -16,7 +16,7 @@ import type {} from '@absaoss-cps/ui-watchtower';
 
 declare module '@absaoss-cps/ui-watchtower' {
   interface UwtScenarioNames {
-    /** Opening a page inside the knowledge base, from the click to the new page being active. */
+    /** A KB page becoming active: bootstrap-to-ready initially, navigation-to-ready thereafter. */
     'kb-page-open': true;
   }
 

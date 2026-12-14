@@ -42,6 +42,7 @@ interface Props {
   bodyClass?: string;
   /** Full-height flex column body. Off for sub-app content, which brings its own layout. */
   flexBody?: boolean;
+  telemetryPage?: { app?: string; page: string };
 }
 
 const {
@@ -49,6 +50,7 @@ const {
   headless,
   bodyClass = '',
   flexBody = true,
+  telemetryPage = { page: '/' },
 } = Astro.props;
 const telemetry = isTelemetryBuild() ? loadTelemetryConfig() : null;
 
@@ -70,6 +72,7 @@ const bodyClasses = [
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Documentation knowledge base — browse all doc sites in one place." />
   {telemetry && <meta name="kb-telemetry" content={JSON.stringify(telemetry)} />}
+  {isTelemetryBuild() && <meta name="kb-telemetry-page" content={JSON.stringify(telemetryPage)} />}
   <title>{title}</title>
   {/*
     Cascade layer order — must be the first stylesheet the browser parses.
