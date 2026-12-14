@@ -115,18 +115,22 @@ Events (declared in `src/telemetry.schema.ts`):
   - `library`: client navigation from an app back to the Library catalog.
 
   The last three measure navigation-to-ready with `fetch` and `render` steps.
+  `fromApp`, when present, is the registered slug of the app the visitor was
+  viewing before this navigation. Library-to-app navigation has no `fromApp`;
+  app-to-app and app-to-Library navigation record it alongside the destination
+  identity.
   A new page/fragment realm records a new `initial` event; duplicate page-load
   notifications or hot reload do not replay it. No separate timing field is
   needed. The shell still owns end-to-end initial access timing and RUM page views.
   If a host recreates the fragment after client navigation, that new activation
   is reported separately as `initial`, not hidden as a duplicate.
 
-  `route` is the **starting route template**: `/knowledge-base/` for the Library,
+  `route` is the **destination route template**: `/knowledge-base/` for the Library,
   `/knowledge-base/:app/` for an app root, or `/knowledge-base/:app/*` for a
-  nested document. On an initial landing it describes that landing page.
-  These are aggregate metric dimensions, not document identifiers; use
-  metadata `app`/`page` to distinguish destinations. Page paths are event metadata,
-  not per-document metric dimensions.
+  nested document. It describes the requested destination even if its page
+  loader fails. These are aggregate metric dimensions, not document identifiers;
+  use metadata `app`/`page` to distinguish destinations and `fromApp` to identify
+  the source app. Page paths and app slugs are event metadata, not metric dimensions.
   Destination metadata is attached once a valid document is available, including
   for non-success outcomes; failures before a document arrives do not invent it.
   Outcomes: `success`;
@@ -139,9 +143,9 @@ Events (declared in `src/telemetry.schema.ts`):
   opening when the shell removes the knowledge base is `abandoned` if the
   shell sends `web-fragment-unmount` (see above); otherwise it is not recorded.
 
-This adds initial events and changes `route` from a destination template to a
-starting template: dashboards must account for the changed counts and group by
-`navigationType` when comparing durations.
+This adds initial events and changes `route` from the starting page to the
+destination page: dashboards must account for the changed counts and route
+semantics, and group by `navigationType` when comparing durations.
 
 No document text/title, query/hash, full URL, search text or raw errors are
 captured by KB. The shell's own SDK may attach its standard RUM envelope; the shell's

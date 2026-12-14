@@ -29,6 +29,13 @@ function routeTemplate(page) {
   return page.page === '/' ? `${BASE_PATH}/:app/` : `${BASE_PATH}/:app/*`;
 }
 
+/** @param {string} pathname */
+function destinationRouteTemplate(pathname) {
+  const segments = pathname.slice(BASE_PATH.length).split('/').filter(Boolean);
+  if (segments.length === 0) return `${BASE_PATH}/`;
+  return segments.length === 1 ? `${BASE_PATH}/:app/` : `${BASE_PATH}/:app/*`;
+}
+
 /**
  * @param {Window & typeof globalThis} win
  * @param {Document} doc
@@ -82,7 +89,11 @@ export function startPageOpenTelemetry(win, doc, telemetry, startedAt) {
     if (path === preparation.from.pathname && preparation.to.search === preparation.from.search) return;
     opening?.scenario.cancel({ reason: 'superseded' });
     const from = pageIdentity(doc);
-    const scenario = telemetry.scenarios.start({ name: 'kb-page-open', route: routeTemplate(from) });
+    const scenario = telemetry.scenarios.start({
+      name: 'kb-page-open',
+      route: destinationRouteTemplate(path),
+      ...(from?.app ? { metadata: { fromApp: from.app } } : {}),
+    });
     scenario.step('fetch');
     opening = { scenario, from, signal: preparation.signal, swapped: false, initial: false };
     const end = (/** @type {() => void} */ settle) => {

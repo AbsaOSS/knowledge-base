@@ -38,11 +38,12 @@ test('nested documents carry distinct canonical identities and in-app navigation
   const [initial, docs, customising] = await scenarios();
   expect(initial.metadata).toEqual({ app: 'user-guide', page: '/', navigationType: 'initial' });
   expect(docs).toMatchObject({
-    route: '/knowledge-base/:app/', metadata: { app: 'user-guide', page: 'docs', navigationType: 'in-app' },
+    route: '/knowledge-base/:app/*',
+    metadata: { app: 'user-guide', page: 'docs', fromApp: 'user-guide', navigationType: 'in-app' },
   });
   expect(customising).toMatchObject({
     route: '/knowledge-base/:app/*',
-    metadata: { app: 'user-guide', page: 'docs/customising', navigationType: 'in-app' },
+    metadata: { app: 'user-guide', page: 'docs/customising', fromApp: 'user-guide', navigationType: 'in-app' },
   });
 });
 
@@ -104,13 +105,14 @@ test.describe('Opening a page', () => {
 
     const [doc, library] = await pageOpens(page);
     expect(doc).toMatchObject({
-      status: 'success', route: '/knowledge-base/',
+      status: 'success', route: '/knowledge-base/:app/',
       metadata: { app: 'user-guide', page: '/', navigationType: 'app-entry' },
     });
+    expect(doc.metadata?.fromApp).toBeUndefined();
     expect(doc.steps.map((step) => step.name)).toEqual(expect.arrayContaining(['fetch', 'render']));
     expect(library).toMatchObject({
-      status: 'success', route: '/knowledge-base/:app/',
-      metadata: { page: '/', navigationType: 'library' },
+      status: 'success', route: '/knowledge-base/',
+      metadata: { page: '/', fromApp: 'user-guide', navigationType: 'library' },
     });
     expect(library.metadata?.app).toBeUndefined();
   });
@@ -141,17 +143,21 @@ test.describe('Opening a page', () => {
     await page.locator('#kb-test-cross-app').click();
     await expect.poll(async () => (await pageOpens(page)).length).toBe(2);
     expect((await pageOpens(page))[1]).toMatchObject({
-      route: '/knowledge-base/:app/',
-      metadata: { app: 'guide-mirror', page: 'docs', navigationType: 'app-entry' },
+      route: '/knowledge-base/:app/*',
+      metadata: { app: 'guide-mirror', page: 'docs', fromApp: 'user-guide', navigationType: 'app-entry' },
     });
     await page.goBack();
     await expect.poll(async () => (await pageOpens(page)).length).toBe(3);
-    expect((await pageOpens(page))[2].metadata)
-      .toEqual({ app: 'user-guide', page: '/', navigationType: 'app-entry' });
+    expect((await pageOpens(page))[2]).toMatchObject({
+      route: '/knowledge-base/:app/',
+      metadata: { app: 'user-guide', page: '/', fromApp: 'guide-mirror', navigationType: 'app-entry' },
+    });
     await page.goForward();
     await expect.poll(async () => (await pageOpens(page)).length).toBe(4);
-    expect((await pageOpens(page))[3].metadata)
-      .toEqual({ app: 'guide-mirror', page: 'docs', navigationType: 'app-entry' });
+    expect((await pageOpens(page))[3]).toMatchObject({
+      route: '/knowledge-base/:app/*',
+      metadata: { app: 'guide-mirror', page: 'docs', fromApp: 'user-guide', navigationType: 'app-entry' },
+    });
   });
 
   test('missing destination identity fails explicitly without inventing a page', async ({ page }) => {
