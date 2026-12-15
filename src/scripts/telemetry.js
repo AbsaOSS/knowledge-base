@@ -29,7 +29,7 @@ function readConfig(win, doc) {
  */
 function createEngine(config, channelName) {
   const enabled = config?.enabled === true && typeof channelName === 'string' && channelName !== '';
-  const customEnabled = config?.customEnabled === true;
+  const customEnabled = enabled && config?.customEnabled === true;
   // The defaults only satisfy the factory while off: the build validates the
   // sidecar, so an enabled configuration always carries the whole identity.
   const { application = 'knowledge-base', environment = '', version = '', eventNamespace } = config ?? {};
