@@ -24,11 +24,12 @@ function readConfig(win, doc) {
 }
 
 /**
- * The same wiring whether telemetry is on or off: `enabled` is the one switch.
+ * The same wiring whether custom telemetry is on or off.
  * Forwards to the shell's per-page channel only: never Watchtower's shared default.
  */
 function createEngine(config, channelName) {
-  const enabled = config?.enabled === true && typeof channelName === 'string' && channelName !== '';
+  const enabled = config?.enabled === true && config.customEnabled !== false &&
+    typeof channelName === 'string' && channelName !== '';
   // The defaults only satisfy the factory while off: the build validates the
   // sidecar, so an enabled configuration always carries the whole identity.
   const { application = 'knowledge-base', environment = '', version = '', eventNamespace } = config ?? {};

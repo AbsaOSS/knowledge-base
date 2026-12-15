@@ -55,10 +55,20 @@ test('enabled configuration derives its version from KB source, not the deployme
   expect(config.version).toMatch(SOURCE_VERSION);
 });
 
+test('custom telemetry defaults on and accepts explicit boolean values', () => {
+  expect(validateTelemetryConfig(identity)).toEqual({ ...identity, customEnabled: true });
+  expect(validateTelemetryConfig({ ...identity, customEnabled: true }).customEnabled).toBe(true);
+  expect(validateTelemetryConfig({ ...identity, customEnabled: false }).customEnabled).toBe(false);
+});
+
 for (const [label, value] of [
   ['non-object', null],
   ['array', []],
   ['string flag', { ...identity, enabled: 'true' }],
+  ['string custom flag', { ...identity, customEnabled: 'false' }],
+  ['null custom flag', { ...identity, customEnabled: null }],
+  ['numeric custom flag', { ...identity, customEnabled: 0 }],
+  ['undefined custom flag', { ...identity, customEnabled: undefined }],
   ['missing flag', { application: 'kb' }],
   ['blank application', { ...identity, application: '' }],
   ['non-string environment', { ...identity, environment: 1 }],

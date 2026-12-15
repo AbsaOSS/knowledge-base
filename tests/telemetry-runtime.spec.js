@@ -82,7 +82,7 @@ function harness({ config = identity, channel = 'private-test-channel', page = n
     return event;
   };
   const swap = (event) => {
-    doc.dispatchEvent(Object.assign(new Event('astro:before-swap'), { signal: event.signal }));
+    doc.dispatchEvent(Object.assign(new Event('astro:before-swap'), { signal: event.signal, newDocument: doc }));
   };
   const pageLoad = () => doc.dispatchEvent(new Event('astro:page-load'));
   return { win, doc, state, timers, prepare, swap, pageLoad, connectShell };
@@ -168,6 +168,50 @@ test('exposes the shared Watchtower API, forwarded with the deployment identity'
     record.payload.scenarioName === 'kb-test-scenario' && record.payload.status === 'success')).toBe(true);
   expect(h.state.records.some((record) => record.kind === 'log' && record.record.logger === 'kb-test')).toBe(true);
   instance.dispose();
+});
+
+for (const [label, enabled, customEnabled, channel, forwards] of [
+  ['omitted custom flag', true, undefined, 'private-test-channel', true],
+  ['both enabled', true, true, 'private-test-channel', true],
+  ['custom disabled', true, false, 'private-test-channel', false],
+  ['global disabled', false, true, 'private-test-channel', false],
+  ['both disabled', false, false, 'private-test-channel', false],
+  ['missing channel', true, true, null, false],
+]) {
+  test(`custom scenario, BI and logging gate: ${label}`, () => {
+    const config = { ...identity, enabled, ...(customEnabled === undefined ? {} : { customEnabled }) };
+    const h = harness({ config, channel });
+    const instance = startTelemetry(h.win, h.doc, h.connectShell);
+    instance.telemetry.bi.track('kb-test-event');
+    instance.telemetry.scenarios.start({ name: 'kb-test-scenario' }).complete();
+    instance.telemetry.logging.getLogger('kb-test').warn('test message');
+    expect(h.state.records.some((record) => record.eventType === 'com.kb-test.bi')).toBe(forwards);
+    expect(h.state.records.some((record) => record.eventType === 'com.kb-test.scenario')).toBe(forwards);
+    expect(h.state.records.some((record) => record.kind === 'log')).toBe(forwards);
+    expect(h.state.readiness).toEqual(['ready']);
+    instance.dispose();
+  });
+}
+
+test('custom telemetry off preserves readiness across navigation and remount', () => {
+  const h = harness({ config: { ...identity, customEnabled: false }, page: { page: '/' } });
+  const instance = startTelemetry(h.win, h.doc, h.connectShell, startPageOpenTelemetry);
+  h.swap(h.prepare());
+  h.pageLoad();
+  expect(h.state.readiness).toEqual(['ready', 'ready']);
+  h.doc.shell = false;
+  h.swap(h.prepare('/knowledge-base/', '/knowledge-base/user-guide/'));
+  h.pageLoad();
+  expect(h.state.readiness).toEqual(['ready', 'ready', 'failed']);
+  h.win.dispatchEvent(new Event('web-fragment-unmount'));
+  expect(h.state.shellDisposals).toBe(1);
+  h.doc.shell = true;
+  const next = startTelemetry(h.win, h.doc, h.connectShell, startPageOpenTelemetry);
+  expect(next).not.toBe(instance);
+  expect(h.state.readiness).toEqual(['ready', 'ready', 'failed', 'ready']);
+  next.dispose();
+  expect(h.state.records).toEqual([]);
+  expect(h.timers.size).toBe(0);
 });
 
 test('disposal settles custom scenarios and closes their shared channel', () => {

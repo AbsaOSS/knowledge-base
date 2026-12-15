@@ -8,12 +8,12 @@ const DEFAULT_SHELL_ADAPTER = fileURLToPath(new URL('../scripts/no-shell.js', im
 const TELEMETRY_BOOT = fileURLToPath(new URL('../scripts/telemetry-boot.js', import.meta.url));
 const TELEMETRY_OFF = fileURLToPath(new URL('../scripts/telemetry-off.js', import.meta.url));
 
-const FIELDS = ['enabled', 'application', 'environment', 'eventNamespace'];
+const FIELDS = ['enabled', 'customEnabled', 'application', 'environment', 'eventNamespace'];
 const versions = new Map();
 
 /**
  * Validates the deployment's sidecar before any of it is emitted into pages:
- * only allowlisted identity fields, so nothing private can ride along.
+ * only allowlisted fields, so nothing private can ride along.
  * @param {unknown} value
  */
 export function validateTelemetryConfig(value) {
@@ -26,13 +26,16 @@ export function validateTelemetryConfig(value) {
   if (typeof value.enabled !== 'boolean') {
     throw new Error('Telemetry enabled must be a boolean');
   }
+  if (Object.hasOwn(value, 'customEnabled') && typeof value.customEnabled !== 'boolean') {
+    throw new Error('Telemetry customEnabled must be a boolean');
+  }
   for (const field of ['application', 'environment', 'eventNamespace']) {
     if (typeof value[field] !== 'string' || !value[field].trim()) {
       throw new Error(`Telemetry ${field} must be a non-empty string`);
     }
   }
-  const { enabled, application, environment, eventNamespace } = value;
-  return { enabled, application, environment, eventNamespace };
+  const { enabled, customEnabled = true, application, environment, eventNamespace } = value;
+  return { enabled, customEnabled, application, environment, eventNamespace };
 }
 
 export function telemetryConfigPath(root, env = process.env, registryFile = REGISTRY_FILE) {

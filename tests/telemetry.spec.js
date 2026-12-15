@@ -274,10 +274,12 @@ test.describe('Library card clicks', () => {
   });
 });
 
-for (const mode of ['missing', 'disabled', 'invalid']) {
+for (const mode of ['missing', 'disabled', 'custom-disabled', 'invalid']) {
   test(`${mode} browser configuration preserves navigation and shell readiness`, async ({ page }) => {
     await gotoBoundFragment(page);
     await expect.poll(() => readiness(page)).toEqual(['ready']);
+    await expect.poll(async () => (await records(page))
+      .some(({ payload }) => payload?.scenarioName === 'kb-page-open')).toBe(true);
     await page.route((url) => /\/(?:__wf\/)?knowledge-base(?:\/|$)/.test(url.pathname), async (route) => {
       if (route.request().resourceType() !== 'fetch') return route.continue();
       // The gateway selects wf-* output using the browser's Sec-Fetch headers.
@@ -296,6 +298,7 @@ for (const mode of ['missing', 'disabled', 'invalid']) {
       const body = html.replace(/<meta name="kb-telemetry" content="[^"]*"\s*\/?>/, (meta) => {
         if (mode === 'missing') return '';
         if (mode === 'invalid') return '<meta name="kb-telemetry" content="{invalid">';
+        if (mode === 'custom-disabled') return meta.replace('&quot;customEnabled&quot;:true', '&quot;customEnabled&quot;:false');
         return meta.replace('&quot;enabled&quot;:true', '&quot;enabled&quot;:false');
       });
       expect(body).not.toBe(html);
@@ -304,11 +307,14 @@ for (const mode of ['missing', 'disabled', 'invalid']) {
     await page.locator('#host-nav-home').click();
     await expect.poll(() => fragmentFrames(page).length).toBe(0);
     await page.evaluate(() => { window.__kbTelemetryTest.readiness.length = 0; });
+    const beforeRemount = (await records(page)).length;
     await page.locator('#host-nav-kb').click();
     await waitForFragmentReady(page);
     await expect.poll(() => readiness(page)).toEqual(['ready']);
+    expect((await records(page)).length).toBe(beforeRemount);
     await page.locator('a.kb-card[href="/knowledge-base/user-guide/"]').click();
     await expect(page.locator('.kb-masthead--compact')).toBeVisible();
     await expect.poll(() => readiness(page)).toEqual(['ready', 'ready']);
+    expect((await records(page)).length).toBe(beforeRemount);
   });
 }
