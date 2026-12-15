@@ -56,11 +56,10 @@ test('enabled configuration derives its version from KB source, not the deployme
   expect(config.version).toMatch(SOURCE_VERSION);
 });
 
-test('omitted custom telemetry stays absent in configuration and serialized metadata', () => {
+test('omitted custom telemetry defaults off in configuration and serialized metadata', () => {
   const config = validateTelemetryConfig(identity);
-  expect(config).toEqual(identity);
-  expect(Object.hasOwn(config, 'customEnabled')).toBe(false);
-  expect(JSON.parse(JSON.stringify(config))).not.toHaveProperty('customEnabled');
+  expect(config).toEqual({ ...identity, customEnabled: false });
+  expect(JSON.parse(JSON.stringify(config)).customEnabled).toBe(false);
 });
 
 test('custom telemetry accepts explicit boolean values', () => {

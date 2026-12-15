@@ -59,8 +59,8 @@ timing is navigation-to-ready. RUM page views and end-to-end initial access timi
 remain the shell's.
 The deployment supplies which shell that is and the telemetry identity; see
 [deployment configuration](contract/DEPLOYMENT.md#optional-telemetry).
-The sidecar's optional `customEnabled` flag disables custom telemetry when omitted;
-set it to `true` to enable KB scenarios, BI events and logging. The existing `enabled`
+The sidecar's optional `customEnabled` flag defaults to `false`; set it to
+`true` to enable KB scenarios, BI events and logging. The existing `enabled`
 flag controls forwarding and takes precedence. Shell RUM is independent.
 
 Knowledge Base scripts can use the same engine for additional instrumentation:

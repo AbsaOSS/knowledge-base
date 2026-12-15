@@ -34,8 +34,8 @@ export function validateTelemetryConfig(value) {
       throw new Error(`Telemetry ${field} must be a non-empty string`);
     }
   }
-  const { enabled, customEnabled, application, environment, eventNamespace } = value;
-  return { enabled, ...(customEnabled !== undefined && { customEnabled }), application, environment, eventNamespace };
+  const { enabled, customEnabled = false, application, environment, eventNamespace } = value;
+  return { enabled, customEnabled, application, environment, eventNamespace };
 }
 
 export function telemetryConfigPath(root, env = process.env, registryFile = REGISTRY_FILE) {
