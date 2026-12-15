@@ -34,7 +34,7 @@ application root).
 | Field | Contract |
 |---|---|
 | `enabled` | Boolean. Enable only in environments approved for telemetry, and keep it in step with the shell's own telemetry switch. |
-| `customEnabled` | Optional boolean, defaults to `false`. Set to `true` to enable KB scenarios, BI events and logging; it cannot override `enabled: false` and does not control shell RUM. |
+| `customEnabled` | Optional boolean. When omitted or `false`, KB scenarios, BI events and logging are disabled. Set to `true` to enable them; it cannot override `enabled: false` and does not control shell RUM. |
 | `application` | Non-empty string; the fragment's identity, distinct from the host's. |
 | `environment` | Non-empty string; the deployment label. |
 | `eventNamespace` | Non-empty string; the host's Watchtower event namespace. |

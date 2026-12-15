@@ -274,7 +274,7 @@ test.describe('Library card clicks', () => {
   });
 });
 
-for (const mode of ['missing', 'disabled', 'custom-disabled', 'invalid']) {
+for (const mode of ['missing', 'disabled', 'custom-disabled', 'custom-omitted', 'invalid']) {
   test(`${mode} browser configuration preserves navigation and shell readiness`, async ({ page }) => {
     await gotoBoundFragment(page);
     await expect.poll(() => readiness(page)).toEqual(['ready']);
@@ -299,6 +299,7 @@ for (const mode of ['missing', 'disabled', 'custom-disabled', 'invalid']) {
         if (mode === 'missing') return '';
         if (mode === 'invalid') return '<meta name="kb-telemetry" content="{invalid">';
         if (mode === 'custom-disabled') return meta.replace('&quot;customEnabled&quot;:true', '&quot;customEnabled&quot;:false');
+        if (mode === 'custom-omitted') return meta.replace('&quot;customEnabled&quot;:true,', '');
         return meta.replace('&quot;enabled&quot;:true', '&quot;enabled&quot;:false');
       });
       expect(body).not.toBe(html);
