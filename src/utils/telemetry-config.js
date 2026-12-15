@@ -34,7 +34,7 @@ export function validateTelemetryConfig(value) {
       throw new Error(`Telemetry ${field} must be a non-empty string`);
     }
   }
-  const { enabled, customEnabled = true, application, environment, eventNamespace } = value;
+  const { enabled, customEnabled = false, application, environment, eventNamespace } = value;
   return { enabled, customEnabled, application, environment, eventNamespace };
 }
 

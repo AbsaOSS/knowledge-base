@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const identity = {
-  enabled: true, application: 'knowledge-base', environment: 'TEST',
+  enabled: true, customEnabled: true, application: 'knowledge-base', environment: 'TEST',
   eventNamespace: 'com.kb-test', version: '1.0.0+123456789abc',
 };
 
@@ -170,18 +170,22 @@ test('exposes the shared Watchtower API, forwarded with the deployment identity'
   instance.dispose();
 });
 
-for (const [label, enabled, customEnabled, channel, forwards] of [
-  ['omitted custom flag', true, undefined, 'private-test-channel', true],
-  ['both enabled', true, true, 'private-test-channel', true],
-  ['custom disabled', true, false, 'private-test-channel', false],
-  ['global disabled', false, true, 'private-test-channel', false],
-  ['both disabled', false, false, 'private-test-channel', false],
-  ['missing channel', true, true, null, false],
+for (const [label, enabled, customEnabled, channel, transport, forwards] of [
+  ['omitted custom flag', true, undefined, 'private-test-channel', true, false],
+  ['both enabled', true, true, 'private-test-channel', true, true],
+  ['custom disabled', true, false, 'private-test-channel', true, false],
+  ['global disabled, custom omitted', false, undefined, 'private-test-channel', false, false],
+  ['global disabled', false, true, 'private-test-channel', false, false],
+  ['both disabled', false, false, 'private-test-channel', false, false],
+  ['missing channel', true, true, null, false, false],
+  ['empty channel', true, true, '', false, false],
 ]) {
   test(`custom scenario, BI and logging gate: ${label}`, () => {
-    const config = { ...identity, enabled, ...(customEnabled === undefined ? {} : { customEnabled }) };
+    const { customEnabled: ignored, ...base } = identity;
+    const config = { ...base, enabled, ...(customEnabled === undefined ? {} : { customEnabled }) };
     const h = harness({ config, channel });
     const instance = startTelemetry(h.win, h.doc, h.connectShell);
+    expect(h.state.channels.map((entry) => entry.name)).toEqual(transport ? [channel] : []);
     instance.telemetry.bi.track('kb-test-event');
     instance.telemetry.scenarios.start({ name: 'kb-test-scenario' }).complete();
     instance.telemetry.logging.getLogger('kb-test').warn('test message');
@@ -190,6 +194,7 @@ for (const [label, enabled, customEnabled, channel, forwards] of [
     expect(h.state.records.some((record) => record.kind === 'log')).toBe(forwards);
     expect(h.state.readiness).toEqual(['ready']);
     instance.dispose();
+    expect(h.state.channels.every((entry) => entry.closed)).toBe(true);
   });
 }
 
