@@ -166,6 +166,13 @@ body, wf-body {
   background: var(--bg-card);
   border-bottom: 1px solid var(--border);
 }
+/* An open dropdown must paint over the sub-app below. Only while one is open:
+   a permanent z-index would also lift the masthead over a sub-app's own
+   full-screen overlays (search, lightboxes). */
+.kb-masthead:has(.kb-nav-dropdown[open]) {
+  position: relative;
+  z-index: 1000;
+}
 .kb-masthead-inner {
   max-width: 72rem;
   margin: 0 auto;
@@ -195,29 +202,32 @@ body, wf-body {
   margin: 0;
 }
 
-/* Brand wordmark — a flex item ahead of kb-masthead-inner. It used to be
-   absolutely positioned "in the left gutter", but the inner column is centred
-   at 72rem, so on anything narrower than ~1490px the gutter is smaller than
-   the wordmark and it sat on top of the Library link. */
+/* Brand wordmark — out of flow, in the left gutter of the centred 72rem
+   column, so the links sit exactly where they do on the catalog (as a flex
+   item it took its width out of that column and moved every link). It shows
+   only from 90rem, where the gutter is wide enough for it: at ~88rem the
+   column's own padding starts to pass under the wordmark, and below that the
+   wordmark would sit on top of the Library link. */
 .kb-masthead-brand {
   display: none;
 }
-.kb-masthead--compact .kb-masthead-brand {
-  display: block;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  color: var(--text-heading);
-  white-space: nowrap;
-  flex-shrink: 0;
-  padding: 0 1rem 0 1.5rem;
-}
-@media (min-width: 768px) {
-  .kb-masthead--compact .kb-masthead-brand { padding-left: 2.5rem; }
-}
-/* Below the large-display threshold, hide the brand */
-@media (max-width: 767px) {
-  .kb-masthead--compact .kb-masthead-brand { display: none; }
+.kb-masthead--compact { position: relative; }
+@media (min-width: 90rem) {
+  .kb-masthead--compact .kb-masthead-brand {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    padding-left: 2.5rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--text-heading);
+    white-space: nowrap;
+    pointer-events: none;
+  }
 }
 
 .kb-masthead-eyebrow {
@@ -262,14 +272,58 @@ body, wf-body {
   color: var(--text-muted);
 }
 
-/* Sub-navigation: Library + the app currently being viewed */
+/* ── Masthead navigation ─────────────────────────────────────────────────────
+   Library, the current app and that app's own entries, built from its
+   manifest (see Masthead.astro). Tablet first: below 1024px only the compact
+   bar shows — Library, the current app and a Menu button opening the sheet —
+   so nothing has to fit a row it cannot. From 1024px the full bar shows
+   instead, and wraps rather than scrolls or clips when an app has more
+   entries than one row holds. */
 .kb-masthead-nav {
   display: flex;
   align-items: center;
   gap: 0.25rem;
   margin: 0;
-  overflow-x: auto;
+  min-width: 0;
 }
+.kb-nav-bar { display: none; }
+.kb-nav-compact {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .kb-nav-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.25rem;
+    min-width: 0;
+  }
+  .kb-nav-compact { display: none; }
+}
+.kb-nav-item { position: relative; }
+/* Wrapping moves whole entries between rows; an entry wider than a row on its
+   own (a 128-character title, an unspaced app name) has to break inside. */
+.kb-nav-bar > li { min-width: 0; max-width: 100%; }
+.kb-nav-bar .kb-masthead-link { white-space: normal; overflow-wrap: anywhere; }
+.kb-nav-bar .kb-masthead-link > span { min-width: 0; }
+
+/* The current app: its name, then a chevron marking what follows as its own. */
+.kb-nav-scope {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.kb-nav-scope-mark {
+  flex-shrink: 0;
+  margin: 0 0.125rem;
+  color: var(--text-hint);
+}
+.kb-nav-app-link { color: var(--text-heading); font-weight: 600; }
+
 .kb-masthead-link {
   display: inline-flex;
   align-items: center;
@@ -282,13 +336,151 @@ body, wf-body {
   text-decoration: none;
   background: none;
   border-bottom: 2px solid transparent;
+  cursor: pointer;
+  list-style: none;
   transition: color var(--transition), border-color var(--transition);
 }
-a.kb-masthead-link:hover { color: var(--text-heading); }
+.kb-masthead-link::-webkit-details-marker { display: none; }
+:is(a, summary).kb-masthead-link:hover { color: var(--text-heading); }
 .kb-masthead-link.active {
   color: var(--color-kb-500);
   border-bottom-color: var(--color-kb-500);
   font-weight: 600;
+}
+
+/* One focus ring for every link in the masthead. */
+:is(.kb-masthead-link, .kb-nav-page):focus-visible {
+  outline: 2px solid var(--color-kb-500);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+.kb-nav-chevron { transition: transform var(--transition); }
+details[open] > summary .kb-nav-chevron { transform: rotate(180deg); }
+
+/* The More dropdown: the tabs past the fifth. */
+.kb-nav-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: max-content;
+  min-width: 12rem;
+  max-width: min(22rem, calc(100vw - 2rem));
+  max-height: min(70vh, 32rem);
+  overflow-y: auto;
+  padding: 0.5rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+.kb-nav-panel--end { left: auto; right: 0; }
+
+.kb-nav-page {
+  display: block;
+  padding: 0.4375rem 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--text-body);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+.kb-nav-page:hover { background: var(--bg-strong); color: var(--text-heading); }
+.kb-nav-page.active {
+  background: var(--color-kb-50);
+  color: var(--color-kb-500);
+  font-weight: 600;
+}
+
+/* The compact bar: the current app's name gives way before the Menu button. */
+.kb-nav-crumb { min-width: 0; flex-shrink: 1; }
+.kb-nav-crumb-text { overflow: hidden; text-overflow: ellipsis; }
+
+/* The tabs the manifest defines: label row, with the mandatory description
+   beneath. The active tab carries the brand underline and colour. */
+.kb-nav-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  max-width: 14rem;
+  padding: 0.5rem 0.875rem;
+  color: var(--text-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  list-style: none;
+  transition: color var(--transition), border-color var(--transition);
+}
+.kb-nav-tab::-webkit-details-marker { display: none; }
+.kb-nav-tab:hover { color: var(--text-heading); }
+.kb-nav-tab.active {
+  color: var(--color-kb-500);
+  border-bottom-color: var(--color-kb-500);
+}
+.kb-nav-tab-label > span:not(.kb-nav-tab-badge) { min-width: 0; overflow-wrap: anywhere; }
+.kb-nav-tab-label {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.kb-nav-tab-badge {
+  padding: 0 0.4rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-kb-500);
+  background: var(--color-kb-50);
+  border-radius: 999px;
+}
+.kb-nav-tab-desc,
+.kb-nav-page-desc {
+  font-size: 0.6875rem;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--text-hint);
+  overflow-wrap: anywhere;
+}
+.kb-nav-page-desc { display: block; }
+.kb-nav-tab:focus-visible {
+  outline: 2px solid var(--color-kb-500);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+.kb-nav-bar .kb-nav-tab { align-items: flex-start; }
+
+/* A tab spans the bar's full height, so the active underline sits on the
+   masthead's bottom edge whether or not its neighbours have a description. */
+.kb-nav-bar > .kb-nav-item {
+  display: flex;
+  align-self: stretch;
+}
+.kb-nav-bar .kb-nav-item > :is(.kb-nav-tab, .kb-nav-dropdown) { flex: 1; }
+.kb-nav-bar .kb-nav-dropdown { display: flex; }
+.kb-nav-bar .kb-nav-dropdown > summary { flex: 1; }
+
+/* The narrow-screen form of the same tabs: one native select, never a hamburger. */
+.kb-nav-select {
+  flex: 1 1 8rem;
+  min-width: 0;
+  margin-left: auto;
+  padding: 0.4375rem 0.625rem;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-heading);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.kb-nav-select:focus-visible {
+  outline: 2px solid var(--color-kb-500);
+  outline-offset: 1px;
 }
 
 /* ── Fade-up animation ───────────────────────────────────────────────────── */
