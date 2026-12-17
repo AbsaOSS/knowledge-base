@@ -1,7 +1,11 @@
 // src/scripts/masthead-nav.js
 //
-// Progressive enhancement for the masthead bar's section dropdowns (<details>):
-// Escape closes one and returns focus to its toggle, leaving it by keyboard or
+// Progressive enhancement for the masthead:
+//  • the narrow-screen tab <select> follows its choice by activating the
+//    matching tab link, so the router (or fragment) handles it like a click;
+//  • the active tab is remembered per app, and the catalog's app cards open on
+//    the tab the reader last left;
+//  • the More dropdown (<details>): Escape closes it and returns focus to its toggle, leaving it by keyboard or
 // clicking elsewhere closes it, and a panel that would run off the right edge
 // of the viewport opens right-aligned instead. Without this module the
 // dropdowns still open, close and navigate — the compact menu is a popover and
@@ -56,10 +60,42 @@ function wireOutsideClicks(doc) {
   });
 }
 
+const lastTabKey = (slug) => `kb:last-tab:${slug}`;
+
+// Storage can be blocked (private mode, a sandboxed frame); remembering a tab
+// is a convenience and must never break navigation.
+function remember(slug, href) {
+  try { localStorage.setItem(lastTabKey(slug), href); } catch { /* ignore */ }
+}
+function recall(slug) {
+  try { return localStorage.getItem(lastTabKey(slug)); } catch { return null; }
+}
+
+/** Points each catalog card at the tab its app was last left on. */
+function restoreLastTabs() {
+  for (const card of document.querySelectorAll('a[data-kb-app-card]')) {
+    const root = card.getAttribute('href');
+    const last = recall(card.dataset.kbAppCard);
+    if (last && root && last.startsWith(root)) card.setAttribute('href', last);
+  }
+}
+
 function wire() {
+  restoreLastTabs();
   const masthead = document.getElementById('kb-masthead');
   if (!masthead || masthead.dataset.kbNavWired) return;
   masthead.dataset.kbNavWired = 'true';
+
+  if (masthead.dataset.kbApp && masthead.dataset.kbActiveTab) {
+    remember(masthead.dataset.kbApp, masthead.dataset.kbActiveTab);
+  }
+
+  masthead.addEventListener('change', (event) => {
+    const select = event.target.closest?.('[data-kb-tab-select]');
+    if (!select || !select.value) return;
+    const tabs = [...masthead.querySelectorAll('a[data-kb-tab]')];
+    tabs.find((tab) => tab.getAttribute('href') === select.value)?.click();
+  });
 
   masthead.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;

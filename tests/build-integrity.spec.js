@@ -375,69 +375,83 @@ test.describe('Masthead', () => {
     }
   });
 
-  /** The wide bar: Library, the current app and its entries. */
+  /** The wide bar: Library, the current app and its tabs. */
   const bar = (html) => html.match(/<ul class="kb-nav-bar"[\s\S]*?<\/ul><div class="kb-nav-compact"/)?.[0] ?? '';
-  /** The compact menu sheet, empty when the page has none. */
-  const sheet = (html) => html.match(/<div id="kb-nav-menu"[\s\S]*?<\/nav>/)?.[0] ?? '';
   /** Every element carrying aria-current, as `value → text`. */
   const current = (html) => [...html.matchAll(/<(a|summary)\b[^>]*aria-current="([^"]+)"[^>]*>([\s\S]*?)<\/\1>/g)]
     .map(([, , value, text]) => `${value} → ${text.replace(/<svg[\s\S]*?<\/svg>|<[^>]+>/g, '').trim()}`);
   /** Positions of `>name<` in html, -1 for a missing name. */
   const positions = (html, names) => names.map((name) => html.indexOf(`>${name}<`));
+  /** The bar's tab links as `{ title, description, href, active }`, visible tabs first. */
+  const tabs = (html) => [...html.matchAll(/<a class="kb-nav-tab([^"]*)" data-kb-tab href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)]
+    .map(([, cls, href, inner]) => ({
+      title:       inner.match(/<span class="kb-nav-tab-label">[\s\S]*?<span>([^<]+)<\/span>/)?.[1],
+      description: inner.match(/<span class="kb-nav-tab-desc">([^<]+)</)?.[1],
+      href,
+      active:      /\bactive\b/.test(cls),
+    }));
+  /** The mobile select's options as `[selected, text]`. */
+  const options = (html) => [...(html.match(/<select class="kb-nav-select"[\s\S]*?<\/select>/)?.[0] ?? '')
+    .matchAll(/<option value="([^"]*)"([^>]*)>([^<]*)</g)]
+    .map(([, value, attrs, text]) => [value, /\bselected\b/.test(attrs), text]);
   const APPS = ['User Guide', 'Guide Mirror', 'Handbook', 'External Docs', 'Platform Overview', 'Release Process'];
   const PAGES = [
     'index.html', 'user-guide/index.html', 'user-guide/docs/index.html', 'guide-mirror/index.html',
     'guide-mirror/docs/index.html', 'guide-mirror/docs/adding-pages/index.html', 'external-docs/index.html',
     'platform-overview/index.html',
   ];
+  const MIRROR_TABS = [
+    ['Showcase',     '/knowledge-base/guide-mirror/',                       'What the guide covers and where to start.'],
+    ['Overview',     '/knowledge-base/guide-mirror/docs/',                  'How the documentation is organised.'],
+    ['Adding Pages', '/knowledge-base/guide-mirror/docs/adding-pages/',     'Create and register new pages.'],
+    ['Customising',  '/knowledge-base/guide-mirror/docs/customising/',      'Change the look and behaviour.'],
+  ];
 
   test('on the catalog the bar holds the Library alone: the catalog is the way to an app', () => {
     const html = read('index.html');
     expect(positions(bar(html), APPS).every((i) => i < 0), 'an app is listed on the catalog').toBe(true);
     expect(bar(html)).toContain('>Library<');
-    expect(html).not.toContain('class="kb-nav-toggle"');
-    expect(sheet(html)).toBe('');
+    expect(html).not.toContain('class="kb-nav-select"');
   });
 
-  test('an app page shows Library, the app, then only that app\'s entries, in manifest order', () => {
+  test('an app page shows Library, the app, then only that app\'s tabs, in manifest order', () => {
     for (const p of ['guide-mirror/index.html', 'guide-mirror/docs/index.html', 'guide-mirror/docs/adding-pages/index.html']) {
       const html = bar(read(p));
-      const at = positions(html, ['Library', 'Guide Mirror', 'Showcase', 'Overview', 'Guide']);
-      expect(at.every((i) => i >= 0), `an entry is missing on ${p}: ${at}`).toBe(true);
-      expect([...at].sort((a, b) => a - b), `entries out of order on ${p}`).toEqual(at);
+      expect(positions(html, ['Library', 'Guide Mirror']).every((i) => i >= 0), `Library or app missing on ${p}`).toBe(true);
+      expect(tabs(html).map((t) => [t.title, t.href, t.description]), `tabs on ${p}`).toEqual(MIRROR_TABS);
       const others = positions(html, APPS.filter((name) => name !== 'Guide Mirror'));
       expect(others.every((i) => i < 0), `another app is listed on ${p}`).toBe(true);
     }
   });
 
-  test('a section is a dropdown of its pages; a page without one is a plain link', () => {
-    const html = bar(read('guide-mirror/index.html'));
-    const dropdowns = html.match(/<details class="kb-nav-dropdown"[\s\S]*?<\/details>/g) ?? [];
-    expect(dropdowns).toHaveLength(1);
-    expect(dropdowns[0]).toMatch(/<summary[^>]*>\s*<span>Guide<\/span>/);
-    const pages = [...dropdowns[0].matchAll(/<a class="kb-nav-page[^"]*" href="([^"]+)"[^>]*>([^<]+)</g)].map(([, h, t]) => `${t} ${h}`);
-    expect(pages).toEqual([
-      'Adding Pages /knowledge-base/guide-mirror/docs/adding-pages/',
-      'Customising /knowledge-base/guide-mirror/docs/customising/',
-    ]);
-    const links = [...html.matchAll(/<li class="kb-nav-item"><a class="kb-masthead-link[^"]*" href="([^"]+)"[^>]*>([^<]+)</g)].map(([, h, t]) => `${t} ${h}`);
-    expect(links).toEqual(['Showcase /knowledge-base/guide-mirror/', 'Overview /knowledge-base/guide-mirror/docs/']);
+  test('a page the manifest lists in pages but not in navigation is not a tab', () => {
+    const titles = tabs(bar(read('guide-mirror/index.html'))).map((t) => t.title);
+    expect(titles).not.toContain('New Page');
   });
 
-  test('each section of a manifest is its own dropdown, and the entries are the app\'s own', () => {
-    const html = bar(read('handbook/docs/adding-pages/index.html'));
-    const at = positions(html, ['Library', 'Handbook', 'Showcase', 'Getting started', 'Authoring']);
-    expect(at.every((i) => i >= 0), `an entry is missing: ${at}`).toBe(true);
-    expect([...at].sort((a, b) => a - b), 'entries out of order').toEqual(at);
-    expect(positions(html, ['Guide Mirror', 'Guide']).every((i) => i < 0), 'another app\'s entries leaked in').toBe(true);
+  test('every tab carries its description', () => {
+    for (const p of ['guide-mirror/index.html', 'handbook/index.html']) {
+      for (const tab of tabs(bar(read(p)))) expect(tab.description, `${tab.title} on ${p}`).toBeTruthy();
+    }
+  });
 
+  test('at most five tabs show; the rest sit in one trailing More dropdown', () => {
+    const html = bar(read('handbook/index.html'));
+    expect(tabs(html).map((t) => t.title)).toEqual(['Showcase', 'Overview', 'Customising', 'Adding Pages', 'New Page']);
     const dropdowns = html.match(/<details class="kb-nav-dropdown"[\s\S]*?<\/details>/g) ?? [];
-    const pages = dropdowns.map((d) => [...d.matchAll(/<a class="kb-nav-page[^"]*" href="([^"]+)"[^>]*>([^<]+)</g)].map(([, h, t]) => `${t} ${h}`));
-    expect(pages).toEqual([
-      ['Overview /knowledge-base/handbook/docs/', 'Customising /knowledge-base/handbook/docs/customising/'],
-      ['Adding Pages /knowledge-base/handbook/docs/adding-pages/', 'New Page /knowledge-base/handbook/docs/some-new-page/'],
-    ]);
-    expect(current(html)).toEqual(['true → Handbook', 'true → Authoring', 'page → Adding Pages']);
+    expect(dropdowns).toHaveLength(1);
+    expect(dropdowns[0]).toMatch(/<span>More<\/span>/);
+    expect(dropdowns[0]).toContain('href="/knowledge-base/handbook/docs/faq/"');
+    expect(dropdowns[0]).not.toContain('href="/knowledge-base/handbook/docs/some-new-page/"');
+  });
+
+  test('a tab shows its icon and badge when the manifest gives them', () => {
+    const html = bar(read('handbook/index.html'));
+    const overview = html.match(/<a class="kb-nav-tab[^"]*" data-kb-tab href="\/knowledge-base\/handbook\/docs\/"[\s\S]*?<\/a>/)?.[0] ?? '';
+    expect(overview).toContain('<svg');
+    expect(overview).toContain('<span class="kb-nav-tab-badge">New</span>');
+    const showcase = html.match(/<a class="kb-nav-tab[^"]*" data-kb-tab href="\/knowledge-base\/handbook\/"[\s\S]*?<\/a>/)?.[0] ?? '';
+    expect(showcase).not.toContain('kb-nav-tab-badge');
   });
 
   test('an app without a manifest shows its name and nothing after it', () => {
@@ -445,13 +459,12 @@ test.describe('Masthead', () => {
       const html = read(p);
       expect(bar(html), p).not.toContain('kb-nav-item');
       expect(bar(html), p).not.toContain('kb-nav-scope-mark');
-      expect(html, p).not.toContain('class="kb-nav-toggle"');
-      expect(sheet(html), p).toBe('');
+      expect(html, p).not.toContain('class="kb-nav-select"');
     }
   });
 
   test('every menu link resolves to a built page', () => {
-    const hrefs = new Set(PAGES.flatMap((p) => [...read(p).matchAll(/<a class="kb-(?:masthead-link|nav-page)[^"]*" href="([^"]+)"/g)].map((m) => m[1])));
+    const hrefs = new Set(PAGES.flatMap((p) => [...read(p).matchAll(/<a class="kb-(?:masthead-link|nav-tab|nav-page)[^"]*"[^>]*? href="([^"]+)"/g)].map((m) => m[1])));
     expect(hrefs.size).toBeGreaterThan(APPS.length);
     for (const h of hrefs) {
       const rel = decodeURIComponent(h.replace(/^\/knowledge-base\//, ''));
@@ -463,13 +476,12 @@ test.describe('Masthead', () => {
     expect(current(bar(read('index.html')))).toEqual(['page → Library']);
   });
 
-  test('on a manifest page, the page is current and the app and section holding it are marked', () => {
-    const html = read('guide-mirror/docs/adding-pages/index.html');
-    expect(current(bar(html))).toEqual(['true → Guide Mirror', 'true → Guide', 'page → Adding Pages']);
-    expect(current(sheet(html))).toEqual(['page → Adding Pages']);
-    expect(bar(html)).not.toMatch(/<details[^>]*\bopen\b/);
-    // The app root is a manifest page here, so that entry is the current one, not the app.
-    expect(current(bar(read('guide-mirror/index.html')))).toEqual(['true → Guide Mirror', 'page → Showcase']);
+  test('on a tab page, that tab is active and the app is marked as holding it', () => {
+    const html = bar(read('guide-mirror/docs/adding-pages/index.html'));
+    expect(tabs(html).filter((t) => t.active).map((t) => t.title)).toEqual(['Adding Pages']);
+    expect(current(html).map((c) => c.replace(/(page → \w[\w ]*?)(Create|What|How|Change)[\s\S]*/, '$1'))).toEqual(['true → Guide Mirror', 'page → Adding Pages']);
+    // The app root is the Showcase tab here, so that tab is the active one.
+    expect(tabs(bar(read('guide-mirror/index.html'))).filter((t) => t.active).map((t) => t.title)).toEqual(['Showcase']);
   });
 
   test('without a manifest, the app is the current page at its root and holds it deeper in', () => {
@@ -480,15 +492,11 @@ test.describe('Masthead', () => {
     expect(current(bar(read('platform-overview/index.html')))).toEqual(['page → Platform Overview']);
   });
 
-  test('the compact bar names the current app and opens a menu of its pages', () => {
+  test('on narrow screens the tabs are one select showing the current tab, each option with its description', () => {
     const html = read('guide-mirror/docs/index.html');
-    const compact = html.match(/<div class="kb-nav-compact"[\s\S]*?<\/div>/)?.[0] ?? '';
-    expect(compact).toContain('Guide Mirror');
-    expect(compact).toMatch(/<button type="button" class="kb-nav-toggle" popovertarget="kb-nav-menu" aria-label="Menu, Guide Mirror pages"/);
-    expect(html).toMatch(/<div id="kb-nav-menu" class="kb-nav-sheet" popover>/);
-    const menu = sheet(html);
-    expect(positions(menu, ['Showcase', 'Overview', 'Guide', 'Adding Pages', 'Customising']).every((i) => i >= 0)).toBe(true);
-    expect(positions(menu, APPS.filter((name) => name !== 'Guide Mirror')).every((i) => i < 0)).toBe(true);
+    expect(html).toMatch(/<select class="kb-nav-select" data-kb-tab-select aria-label="Guide Mirror sections"/);
+    expect(options(html)).toEqual(MIRROR_TABS.map(([title, href, description]) => [href, href.endsWith('/docs/'), `${title} — ${description}`]));
+    expect(html).not.toContain('popovertarget');
   });
 
   test('all masthead links are absolute /knowledge-base/ paths', () => {

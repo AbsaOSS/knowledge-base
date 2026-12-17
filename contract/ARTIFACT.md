@@ -49,6 +49,10 @@ At the archive root. UTF-8, no BOM.
       "pages": [
         { "title": "Overview",   "path": "index.html",                 "order": 1 },
         { "title": "Publishing", "path": "docs/publishing/index.html", "order": 2, "section": "Guide" }
+      ],
+      "navigation": [
+        { "title": "Overview",   "description": "What the guide covers and where to start.", "path": "index.html",                 "order": 1 },
+        { "title": "Publishing", "description": "How to publish your documentation.",         "path": "docs/publishing/index.html", "order": 2 }
       ]
     }
   ]
@@ -72,7 +76,8 @@ At the archive root. UTF-8, no BOM.
 | `entryPoint` | ☐ | Path to the landing page, relative to `<slug>/`. Default `index.html`. |
 | `icon` | ☐ | One of the [icon set](#icon-set). Default `book-open`. |
 | `tags` | ☐ | Up to 5 strings, ≤ 32 characters each. Shown as pills on the card. |
-| `pages` | ☐ | Navigation manifest — see below. Absent means the knowledge base crawls `<slug>/` for HTML. |
+| `pages` | ☐ | Route manifest — see below. Absent means the knowledge base crawls `<slug>/` for HTML. |
+| `navigation` | ☐ | The masthead tabs — see below. Absent means the masthead shows no app links. |
 
 ### `pages`
 
@@ -83,10 +88,34 @@ title derived from the document.
 
 | Field | Required | Rules |
 |---|---|---|
-| `title` | ✅ | 1–128 characters. Shown in the masthead while the app is viewed, after the app's name. |
+| `title` | ✅ | 1–128 characters. Link text (masthead text when used in `navigation`). |
 | `path` | ✅ | Path to the HTML file, relative to `<slug>/`. Must exist in the archive. |
 | `order` | ✅ | Integer ≥ 0. Lower sorts higher. |
 | `section` | ☐ | ≤ 64 characters. Groups this page under one masthead dropdown of that name, placed where its first page falls; without it the page is a masthead link of its own. |
+
+### `navigation`
+
+The masthead tabs shown while the app is viewed, following the Knowledge Base
+navigation guidelines. **Only** entries listed here appear: neither `pages` nor a
+crawled file becomes a tab on its own. Absent means the masthead carries only the
+Library and app links.
+
+| Field | Required | Rules |
+|---|---|---|
+| `title` | ✅ | 1–32 characters. A plain noun naming the area ("Skills", "Guidelines"), never a verb. |
+| `description` | ✅ | 1–120 characters. One line saying what the tab holds; shown under the label and beside each option in the mobile select. The build fails without it. |
+| `path` | ✅ | The tab's landing HTML file, relative to `<slug>/`. Must exist in the archive. |
+| `order` | ✅ | Integer ≥ 0. Lower sorts first. |
+| `icon` | ☐ | One of the [icon set](#icon-set), shown before the label. |
+| `badge` | ☐ | 1–16 characters, e.g. `"18"` or `"New"`, shown after the label. |
+
+- The **first** tab is the app's context tab: what the app is and how to start.
+- Up to **five** tabs show; a sixth onward collapse into one trailing "More"
+  dropdown. Treat that as a signal to merge tabs or move content to a sidebar.
+- A tab is active while the viewer is on its page or any page below its route.
+- Below 1024px the tabs become one `<select>` showing the current tab.
+- The masthead remembers the last tab per app; the catalog card opens on it.
+- Filters, a single document and one-off actions are not tabs.
 
 ### Icon set
 

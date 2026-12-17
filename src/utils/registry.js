@@ -244,6 +244,9 @@ export function expandManifest(entry, manifest, root) {
       // The navigation manifest, when the publisher supplied one. Absent means
       // the build crawls the directory instead.
       pages:       normalisePages(app.pages, appDir, where),
+      // The masthead tabs. Separate from `pages` on purpose: a route is not a
+      // tab until the publisher says so.
+      navigation:  normaliseNavigation(app.navigation, appDir, where),
       // Carried through from the registry entry: the only two things apps.json
       // still gets to say about an app it did not describe.
       ...(entry.headless === undefined ? {} : { headless: entry.headless }),
@@ -278,6 +281,41 @@ function normalisePages(pages, appDir, where) {
       );
     }
     kept.push({ title: page.title, path: page.path, order: page.order, section: page.section ?? null });
+  }
+  return kept.sort((a, b) => a.order - b.order);
+}
+
+/**
+ * Validates and sorts the `navigation` tabs. A tab without a description is an
+ * error: the navigation guidelines make the hint mandatory, and a build that
+ * quietly shipped an unlabelled tab would hide the omission.
+ */
+function normaliseNavigation(tabs, appDir, where) {
+  if (!Array.isArray(tabs) || tabs.length === 0) return null;
+
+  const kept = [];
+  for (const [i, tab] of tabs.entries()) {
+    const at = `${where} navigation[${i}]`;
+    if (typeof tab?.title !== 'string' || typeof tab?.path !== 'string') {
+      throw new Error(`${at} needs a "title" and a "path".`);
+    }
+    if (typeof tab.description !== 'string' || tab.description.trim() === '') {
+      throw new Error(`${at} ("${tab.title}") needs a "description".`);
+    }
+    if (!Number.isInteger(tab.order)) {
+      throw new Error(`${at} ("${tab.title}") needs an integer "order".`);
+    }
+    if (!existsSync(join(appDir, tab.path))) {
+      throw new Error(`${at} ("${tab.title}") points at "${tab.path}", which is not in the artifact.`);
+    }
+    kept.push({
+      title:       tab.title,
+      description: tab.description.trim(),
+      path:        tab.path,
+      order:       tab.order,
+      icon:        ICONS.includes(tab.icon) ? tab.icon : null,
+      badge:       typeof tab.badge === 'string' && tab.badge.trim() !== '' ? tab.badge.trim() : null,
+    });
   }
   return kept.sort((a, b) => a.order - b.order);
 }

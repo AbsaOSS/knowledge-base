@@ -99,8 +99,13 @@ Start from `examples/kb-docs.json` (the contract's own copy) and describe *this*
       "entryPoint": "index.html",
       "pages": [
         { "title": "Overview",        "path": "index.html",                 "order": 1 },
-        { "title": "Getting Started", "path": "getting-started/index.html", "order": 2 },
+        { "title": "Guides",          "path": "guides/index.html",          "order": 2 },
         { "title": "Configuration",   "path": "configuration/index.html",   "order": 3, "section": "Reference" }
+      ],
+      "navigation": [
+        { "title": "Overview",      "description": "What this app is and how to start.",  "path": "index.html",               "order": 1 },
+        { "title": "Guides",        "description": "Step-by-step guides for common tasks.", "path": "guides/index.html",        "order": 2 },
+        { "title": "Configuration", "description": "Every setting and what it does.",     "path": "configuration/index.html", "order": 3, "badge": "12" }
       ]
     }
   ]
@@ -118,6 +123,7 @@ Start from `examples/kb-docs.json` (the contract's own copy) and describe *this*
 | `icon` | ☐ | `book-open` `cube` `chip` `chart-bar` `shield` `cog` `terminal` `globe` `layers` `lightning-bolt` `document` `collection` `puzzle` `database`. Default `book-open`. |
 | `tags` | ☐ | ≤ 5 strings, ≤ 32 chars each. |
 | `pages` | ☐ | The authoritative route list when present: `title` (1–128), `path` relative to the app dir (must exist in the build), integer `order` ≥ 0, optional `section` (≤ 64). |
+| `navigation` | ☐ | The masthead tabs. Each: `title` (1–32, a noun, never a verb), `description` (1–120, **required** one-line hint), `path` (must exist in the build), integer `order` ≥ 0, optional `icon`, optional `badge` (≤ 16). Only entries listed here appear; a `pages` route or crawled file is never added automatically. The first tab is the context tab; five show, the rest go under "More". Absent: no tabs. |
 
 `pages` is optional but worth writing when the generator already knows its navigation:
 the knowledge base then uses your titles and your order. Omit it entirely rather than
@@ -125,6 +131,10 @@ half-fill it — absent, the knowledge base crawls every HTML file and derives t
 the documents. If the generator can emit the list at build time (the mkdocs example
 refreshes `pages` from frontmatter), that is better than a hand-maintained one, but it is
 a change to the *existing* build, not a new script.
+
+`navigation` is separate from `pages` on purpose: a route is not a masthead tab until the
+manifest says so. Keep it to a few major areas (max five); filters, single documents and
+sub-sections of an area (a sidebar's job) are not tabs.
 
 Unknown fields are ignored, not rejected — a typo in an optional field name silently does
 nothing. Check the spelling against the table.

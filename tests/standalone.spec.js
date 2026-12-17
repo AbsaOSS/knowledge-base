@@ -397,24 +397,26 @@ test.describe('Client-side navigation', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Masthead menu
+// Masthead tabs
 //
-// Scoped to the app being viewed: Library, the app, then that app's manifest
-// entries — a section as a dropdown of its pages. From 1024px the full bar
-// shows; below it a compact bar with a Menu button opening a popover sheet of
-// the app's pages. The Showcase page is used rather than a docs page: the
-// fixture's docs pages pin their own fixed top bar over the masthead, which is
-// the fixture's business, not the menu's.
+// Scoped to the app being viewed: Library, the app, then the tabs its manifest
+// defines, each with its description. From 1024px the bar shows the tabs; below
+// it they are one native select. More than five tabs put the rest in a More
+// dropdown. The Showcase page is used rather than a docs page: the fixture's
+// docs pages pin their own fixed top bar over the masthead, which is the
+// fixture's business, not the masthead's.
 // ─────────────────────────────────────────────────────────────────────────────
 
-test.describe('Masthead menu', () => {
+test.describe('Masthead tabs', () => {
   const SHOWCASE = '/knowledge-base/guide-mirror/';
+  const HANDBOOK = '/knowledge-base/handbook/';
   const WIDTHS = [320, 375, 768, 1023, 1024, 1280, 1920];
+  const MIRROR_TABS = ['Showcase', 'Overview', 'Adding Pages', 'Customising'];
 
   /** Horizontal overflow of the document, and any masthead control past the viewport edge. */
   const overflow = (page) => page.evaluate(() => {
     const width = document.documentElement.clientWidth;
-    const clipped = [...document.querySelectorAll('#kb-masthead a, #kb-masthead summary, #kb-masthead button')]
+    const clipped = [...document.querySelectorAll('#kb-masthead a, #kb-masthead summary, #kb-masthead select')]
       .filter((el) => el.getClientRects().length > 0)
       .filter((el) => { const r = el.getBoundingClientRect(); return r.left < -0.5 || r.right > width + 0.5; })
       .map((el) => el.textContent.trim());
@@ -428,42 +430,28 @@ test.describe('Masthead menu', () => {
       for (const path of ['/knowledge-base/', SHOWCASE]) {
         await page.goto(path);
         await expect(page.locator('.kb-nav-bar')).toBeVisible({ visible: wide });
-        // Only an app with manifest pages has a menu to open.
-        await expect(page.locator('.kb-nav-toggle')).toBeVisible({ visible: !wide && path === SHOWCASE });
+        // Only an app with manifest navigation has tabs to choose between.
+        await expect(page.locator('.kb-nav-select')).toBeVisible({ visible: !wide && path === SHOWCASE });
         expect(await overflow(page), `${path} at ${width}px`).toEqual({ scroll: 0, clipped: [] });
       }
     });
   }
 
-  // The schema's longest values, with no space to wrap at: a 128-character page
-  // title and section, a 64-character app name. Written into the rendered
-  // masthead rather than the fixture, which keeps realistic names.
-  const TITLE = 'W'.repeat(128);
-  const NAME = 'N'.repeat(64);
-
+  // The schema's longest values, with no space to wrap at: a 32-character tab
+  // title, a 120-character description, a 64-character app name. Written into
+  // the rendered masthead rather than the fixture, which keeps realistic names.
   for (const width of [1024, 1280]) {
-    test(`${width}px: a maximum-length title or app name wraps inside the bar`, async ({ page }) => {
+    test(`${width}px: a maximum-length title, description or app name wraps inside the bar`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(SHOWCASE);
-      await page.evaluate(({ TITLE, NAME }) => {
-        document.querySelector('.kb-nav-bar .kb-nav-item > a').textContent = TITLE;
-        document.querySelector('.kb-nav-bar .kb-nav-dropdown > summary > span').textContent = TITLE;
-        document.querySelector('.kb-nav-bar .kb-nav-app-link > span').textContent = NAME;
-      }, { TITLE, NAME });
+      await page.evaluate(() => {
+        document.querySelector('.kb-nav-bar .kb-nav-tab-label > span').textContent = 'W'.repeat(32);
+        document.querySelector('.kb-nav-bar .kb-nav-tab-desc').textContent = 'D'.repeat(120);
+        document.querySelector('.kb-nav-bar .kb-nav-app-link > span').textContent = 'N'.repeat(64);
+      });
       expect(await overflow(page)).toEqual({ scroll: 0, clipped: [] });
     });
   }
-
-  test('320px: a maximum-length app name keeps the sheet\'s Close button in view', async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 800 });
-    await page.goto(SHOWCASE);
-    await page.evaluate((NAME) => { document.querySelector('.kb-nav-sheet-title').textContent = NAME; }, NAME);
-    await page.locator('.kb-nav-toggle').click();
-    const sheet = await page.locator('#kb-nav-menu').boundingBox();
-    const close = await page.getByRole('button', { name: 'Close menu' }).boundingBox();
-    expect(close.x).toBeGreaterThanOrEqual(sheet.x);
-    expect(close.x + close.width).toBeLessThanOrEqual(sheet.x + sheet.width + 0.5);
-  });
 
   test('the links sit where they do on the catalog; the brand never moves or covers them', async ({ page }) => {
     const layout = () => page.evaluate(() => {
@@ -489,131 +477,131 @@ test.describe('Masthead menu', () => {
     }
   });
 
-  test("the compact menu holds the current app's pages and keeps the page from scrolling sideways", async ({ page }) => {
+  test('each tab shows its description under the label, and the current tab is marked', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/knowledge-base/guide-mirror/docs/adding-pages/');
+    const tabs = page.locator('.kb-nav-bar a.kb-nav-tab');
+    await expect(tabs.locator('.kb-nav-tab-label')).toHaveText(MIRROR_TABS);
+    await expect(tabs.locator('.kb-nav-tab-desc')).toHaveText([
+      'What the guide covers and where to start.',
+      'How the documentation is organised.',
+      'Create and register new pages.',
+      'Change the look and behaviour.',
+    ]);
+    await expect(page.locator('.kb-nav-bar a.kb-nav-tab[aria-current="page"]')).toContainText('Adding Pages');
+    expect(await page.locator('.kb-nav-bar a.kb-nav-tab.active').evaluate((el) => getComputedStyle(el).borderBottomWidth)).toBe('2px');
+  });
+
+  test('labels share one baseline whether or not a tab has a description', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(SHOWCASE);
+    await page.locator('.kb-nav-bar .kb-nav-tab-desc').nth(1).evaluate((el) => el.remove());
+    const labels = await page.locator('.kb-nav-bar .kb-nav-tab-label').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(labels).size, `label tops: ${labels}`).toBe(1);
+  });
+
+  test('the active tab spans the bar so its underline meets the masthead bottom edge', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(SHOWCASE);
+    await page.locator('.kb-nav-bar .kb-nav-tab-desc').nth(1).evaluate((el) => el.remove());
+    const gaps = await page.evaluate(() => {
+      const masthead = document.querySelector('#kb-masthead').getBoundingClientRect();
+      const border = parseFloat(getComputedStyle(document.querySelector('#kb-masthead')).borderBottomWidth);
+      return [...document.querySelectorAll('.kb-nav-bar a.kb-nav-tab')]
+        .map((tab) => Math.round(masthead.bottom - border - tab.getBoundingClientRect().bottom));
+    });
+    expect(gaps).toEqual(gaps.map(() => 0));
+  });
+
+  test('the tabs are one select on a narrow screen: the current tab is its value and choosing one navigates', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(SHOWCASE);
-    const toggle = page.locator('.kb-nav-toggle');
-    // The accessible name starts with the visible label (WCAG 2.5.3 label in name).
-    await expect(toggle).toHaveAccessibleName('Menu, Guide Mirror pages');
-    await toggle.click();
-    const sheet = page.locator('#kb-nav-menu');
-    await expect(sheet).toBeVisible();
-
-    const menu = page.getByRole('navigation', { name: 'Guide Mirror pages' });
-    for (const name of ['Showcase', 'Overview', 'Adding Pages', 'Customising']) {
-      await expect(menu.getByRole('link', { name, exact: true })).toBeVisible();
-    }
-    for (const name of ['User Guide', 'External Docs', 'Platform Overview', 'Release Process']) {
-      await expect(menu.getByRole('link', { name, exact: true })).toHaveCount(0);
-    }
-    await expect(menu.getByRole('link', { name: 'Showcase' })).toHaveAttribute('aria-current', 'page');
+    const select = page.getByRole('combobox', { name: 'Guide Mirror sections' });
+    await expect(select).toBeVisible();
+    await expect(select).toHaveValue(SHOWCASE);
+    await expect(select.locator('option')).toHaveCount(4);
+    await expect(select.locator('option').nth(1)).toHaveText('Overview — How the documentation is organised.');
     expect(await overflow(page)).toMatchObject({ scroll: 0 });
 
-    // The sheet fits the viewport.
-    const box = await sheet.boundingBox();
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(375.5);
-
-    // The close button and Escape both dismiss it.
-    await page.getByRole('button', { name: 'Close menu' }).click();
-    await expect(sheet).toBeHidden();
-    await toggle.click();
-    await expect(sheet).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(sheet).toBeHidden();
-  });
-
-  test('the compact menu works from the keyboard and navigates', async ({ page }) => {
-    await page.setViewportSize({ width: 768, height: 800 });
-    await page.goto(SHOWCASE);
-    await page.locator('.kb-nav-toggle').focus();
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#kb-nav-menu')).toBeVisible();
-
-    const target = page.getByRole('navigation', { name: 'Guide Mirror pages' }).getByRole('link', { name: 'Overview' });
-    await target.focus();
-    await page.keyboard.press('Enter');
+    await select.selectOption('/knowledge-base/guide-mirror/docs/');
     await page.waitForURL('**/knowledge-base/guide-mirror/docs/');
-    await expect(page.locator('.kb-nav-compact .kb-nav-crumb')).toContainText('Guide Mirror');
+    await expect(page.getByRole('combobox', { name: 'Guide Mirror sections' })).toHaveValue('/knowledge-base/guide-mirror/docs/');
+    await expect(page.locator('.kb-nav-crumb')).toContainText('Guide Mirror');
   });
 
-  test('the entries follow the app being viewed', async ({ page }) => {
+  test('the tabs follow the app being viewed', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/knowledge-base/');
     await expect(page.locator('.kb-nav-bar > li')).toHaveCount(1);
 
     await page.locator('a.kb-card[href="/knowledge-base/guide-mirror/"]').click();
     await page.waitForURL('**/knowledge-base/guide-mirror/');
-    await expect(page.locator('.kb-nav-bar > li > a, .kb-nav-bar > li > details > summary')).toHaveText(['Library', 'Guide Mirror', 'Showcase', 'Overview', 'Guide']);
+    await expect(page.locator('.kb-nav-bar .kb-nav-tab-label')).toHaveText(MIRROR_TABS);
 
     await page.locator('.kb-nav-bar a', { hasText: 'Library' }).click();
     await page.waitForURL(/\/knowledge-base\/$/);
     await page.locator('a.kb-card[href="/knowledge-base/user-guide/"]').click();
     await page.waitForURL('**/knowledge-base/user-guide/');
-    await expect(page.locator('.kb-nav-bar > li > a, .kb-nav-bar > li > details > summary')).toHaveText(['Library', 'User Guide']);
+    await expect(page.locator('.kb-nav-bar .kb-nav-tab')).toHaveCount(0);
   });
 
-  test('a section dropdown opens from the keyboard, shows a focus ring and closes on Escape', async ({ page }) => {
+  test('a tab link navigates and becomes the active tab', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(SHOWCASE);
-    const summary = page.locator('.kb-nav-bar summary', { hasText: 'Guide' });
-    const details = page.locator('.kb-nav-bar details.kb-nav-dropdown');
+    await page.locator('.kb-nav-bar a.kb-nav-tab', { hasText: 'Adding Pages' }).click();
+    await page.waitForURL('**/knowledge-base/guide-mirror/docs/adding-pages/');
+    await expect(page.locator('.kb-nav-bar a.kb-nav-tab.active')).toContainText('Adding Pages');
+  });
 
-    // Tab from the last plain entry onto the dropdown, the way a keyboard user gets there.
-    await page.locator('.kb-nav-bar a', { hasText: 'Overview' }).focus();
+  test('a tab is reachable and shows a focus ring from the keyboard', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(SHOWCASE);
+    await page.locator('.kb-nav-bar .kb-nav-app-link').focus();
+    await page.keyboard.press('Tab');
+    const first = page.locator('.kb-nav-bar a.kb-nav-tab').first();
+    await expect(first).toBeFocused();
+    expect(await first.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+  });
+
+  test('the app reopens on the tab last left', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/knowledge-base/guide-mirror/docs/adding-pages/');
+    await page.goto('/knowledge-base/');
+    await expect(page.locator('a.kb-card[data-kb-app-card="guide-mirror"]')).toHaveAttribute('href', '/knowledge-base/guide-mirror/docs/adding-pages/');
+    await expect(page.locator('a.kb-card[data-kb-app-card="user-guide"]')).toHaveAttribute('href', '/knowledge-base/user-guide/');
+  });
+
+  test('more than five tabs: five show and the rest sit in a More dropdown that works from the keyboard', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(HANDBOOK);
+    await expect(page.locator('.kb-nav-bar > li > a.kb-nav-tab .kb-nav-tab-label')).toHaveText(['Showcase', 'OverviewNew', 'Customising', 'Adding Pages', 'New Page']);
+    const more = page.locator('.kb-nav-bar details.kb-nav-dropdown');
+    const summary = more.locator('summary');
+    await expect(summary).toContainText('More');
+
+    await page.locator('.kb-nav-bar a.kb-nav-tab', { hasText: /^New Page/ }).focus();
     await page.keyboard.press('Tab');
     await expect(summary).toBeFocused();
-    expect(await summary.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
-
     await page.keyboard.press('Enter');
-    await expect(details).toHaveAttribute('open', '');
-    await page.keyboard.press('Tab');
-    await expect(page.locator('.kb-nav-panel a', { hasText: 'Adding Pages' })).toBeFocused();
+    await expect(more).toHaveAttribute('open', '');
+    await expect(more.locator('.kb-nav-page-desc')).toHaveText('Answers to common questions.');
 
     await page.keyboard.press('Escape');
-    await expect(details).not.toHaveAttribute('open', '');
+    await expect(more).not.toHaveAttribute('open', '');
     await expect(summary).toBeFocused();
-  });
-
-  test('a section dropdown closes on an outside click and when focus tabs out of it', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(SHOWCASE);
-    const summary = page.locator('.kb-nav-bar summary', { hasText: 'Guide' });
-    const details = page.locator('.kb-nav-bar details.kb-nav-dropdown');
 
     await summary.click();
-    await expect(details).toHaveAttribute('open', '');
     await page.mouse.click(5, 700);
-    await expect(details).not.toHaveAttribute('open', '');
-
-    await summary.click();
-    await page.locator('.kb-nav-panel a', { hasText: 'Customising' }).focus();
-    await page.keyboard.press('Tab');
-    await expect(details).not.toHaveAttribute('open', '');
+    await expect(more).not.toHaveAttribute('open', '');
   });
 
-  test('opening one section dropdown closes the other', async ({ page }) => {
+  test('a tab in the More dropdown navigates and marks More as current', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/knowledge-base/handbook/');
-    await expect(page.locator('.kb-nav-bar > li > a, .kb-nav-bar > li > details > summary'))
-      .toHaveText(['Library', 'Handbook', 'Showcase', 'Getting started', 'Authoring']);
-    const first = page.locator('.kb-nav-bar details', { hasText: 'Getting started' });
-    const second = page.locator('.kb-nav-bar details', { hasText: 'Authoring' });
-
-    await first.locator('summary').click();
-    await expect(first).toHaveAttribute('open', '');
-    await second.locator('summary').click();
-    await expect(second).toHaveAttribute('open', '');
-    await expect(first).not.toHaveAttribute('open', '');
-  });
-
-  test('a section page link navigates and becomes the current page', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(SHOWCASE);
-    await page.locator('.kb-nav-bar summary', { hasText: 'Guide' }).click();
-    await page.locator('.kb-nav-panel a', { hasText: 'Adding Pages' }).click();
-    await page.waitForURL('**/knowledge-base/guide-mirror/docs/adding-pages/');
-    await expect(page.locator('.kb-nav-bar summary[aria-current="true"]')).toContainText('Guide');
-    await expect(page.locator('.kb-nav-panel a[aria-current="page"]')).toHaveText('Adding Pages');
+    await page.goto(HANDBOOK);
+    await page.locator('.kb-nav-bar details summary').click();
+    await page.locator('.kb-nav-panel a', { hasText: 'FAQ' }).click();
+    await page.waitForURL('**/knowledge-base/handbook/docs/faq/');
+    await expect(page.locator('.kb-nav-bar summary.active')).toContainText('More');
+    await expect(page.locator('.kb-nav-bar details a[aria-current="page"]')).toContainText('FAQ');
   });
 });

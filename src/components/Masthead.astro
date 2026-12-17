@@ -6,25 +6,21 @@
 // standalone builds, so the branding and the way around the knowledge base never
 // disappear once a user opens a documentation app.
 //
-// Navigation is scoped to the app being viewed, built from its manifest
-// (src/utils/navigation.js): "Library", the app's name, then the app's own
-// entries — a page without a section as a link, a section as a dropdown of its
-// pages. The catalog is the way between apps, so the bar does not grow with the
-// number of apps. A page added to a manifest shows up here with no change to
-// this file.
+// Navigation follows the Knowledge Base navigation guidelines. It is scoped to
+// the app being viewed and built from its manifest (src/utils/navigation.js):
+// "Library", the app's name, then the app's tabs — only those the manifest's
+// `navigation` lists, each with its mandatory one-line description and an
+// optional icon and badge. Up to five show as tabs; a sixth and beyond
+// collapse into one trailing "More" dropdown. The tab holding the page being
+// viewed is the active one. Tabs are plain links, so each is addressable and
+// back/forward work; the script remembers the last tab per app.
 //
-// Two renderings of the same entries, switched by CSS at the tablet breakpoint:
-//   • the bar       — wide screens; sections are <details> dropdowns
-//   • the menu      — tablet and narrower; a "Menu" button opening a popover
-//                     sheet with the app's pages, sections as headed groups
-// Both work without script: <details> and the Popover API bring their own
-// keyboard handling, and the popover its own Escape and light dismiss. The
-// script below only adds Escape and outside-click to the bar's dropdowns.
-//
-// The page being viewed stays a link with aria-current="page"; the app and the
-// section holding it are marked aria-current="true".
+// Two renderings of the same tabs, switched by CSS at the tablet breakpoint:
+//   • the bar    — wide screens; a row of tabs, the description under each label
+//   • the select — narrower; one native <select> showing the current tab, every
+//                  option carrying its description (a script follows the choice)
+// Not a hamburger and not a scrolling row.
 import AppIcon from './AppIcon.astro';
-import NavPages from './NavPages.astro';
 import { loadRegistry } from '../utils/apps.js';
 import { navigationFor } from '../utils/navigation.js';
 
@@ -48,20 +44,31 @@ const currentPath = Astro.props.currentPath ?? libraryHref;
 
 const onLibrary = !activeApp;
 const app = activeApp && navigationFor(loadRegistry(process.cwd()), base).find((entry) => entry.slug === activeApp.slug);
-const items = app?.items ?? [];
+const tabs = app?.tabs ?? [];
 
-const holdsCurrent = (item: (typeof items)[number]) =>
-  item.type === 'page' ? item.href === currentPath : item.pages.some((page) => page.href === currentPath);
-/** The app's own link is the current page only when no entry below it is. */
-const appIsPage = !!app && app.href === currentPath && !items.some(holdsCurrent);
-const menuLabel = app ? `${app.name} pages` : undefined;
-/** Starts with the visible "Menu", so a speech command naming what is on screen finds the button. */
-const toggleLabel = app ? `Menu, ${menuLabel}` : undefined;
+const MAX_TABS = 5;
+const visibleTabs = tabs.slice(0, MAX_TABS);
+const overflowTabs = tabs.slice(MAX_TABS);
+
+/**
+ * The tab holding the page being viewed: the longest tab route that contains
+ * it. The app root only matches itself, so a page outside every tab does not
+ * light up the context tab.
+ */
+const activeTab = tabs
+  .filter((tab) => tab.href === currentPath || (tab.href !== app?.href && currentPath.startsWith(tab.href)))
+  .sort((a, b) => b.href.length - a.href.length)[0];
+const isActive = (tab: (typeof tabs)[number]) => tab === activeTab;
+const overflowHoldsActive = !!activeTab && overflowTabs.includes(activeTab);
+/** The app's own link is the current page only when no tab below it is. */
+const appIsPage = !!app && app.href === currentPath && !activeTab;
+const tabLabel = (tab: (typeof tabs)[number]) => (tab.badge ? `${tab.title} (${tab.badge})` : tab.title);
+const selectLabel = app ? `${app.name} sections` : undefined;
 ---
 
 {/* `kb-shell` is the fence in knowledge-base.css: a sub-app stylesheet that
     outlives its page inside a web fragment cannot restyle anything in here. */}
-<div id="kb-masthead" class={`kb-shell kb-masthead${onLibrary ? '' : ' kb-masthead--compact'}`} data-kb-app={activeApp?.slug}>
+<div id="kb-masthead" class={`kb-shell kb-masthead${onLibrary ? '' : ' kb-masthead--compact'}`} data-kb-app={activeApp?.slug} data-kb-active-tab={activeTab?.href}>
   {!onLibrary && (
     <span class="kb-masthead-brand" aria-hidden="true">Knowledge base</span>
   )}
@@ -88,7 +95,7 @@ const toggleLabel = app ? `Menu, ${menuLabel}` : undefined;
     </p>
 
     <nav class="kb-masthead-nav" aria-label="Knowledge base">
-      {/* The bar: wide screens. Items wrap onto a second row rather than scroll or clip. */}
+      {/* The bar: wide screens. */}
       <ul class="kb-nav-bar" role="list">
         <li>
           <a class:list={['kb-masthead-link', { active: onLibrary }]} href={libraryHref} aria-current={onLibrary ? 'page' : undefined}>Library</a>
@@ -99,32 +106,51 @@ const toggleLabel = app ? `Menu, ${menuLabel}` : undefined;
               <AppIcon icon={app.icon} size={14} />
               <span>{app.name}</span>
             </a>
-            {items.length > 0 && (
+            {tabs.length > 0 && (
               <svg class="kb-nav-scope-mark" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>
             )}
           </li>
         )}
-        {items.map((item) => (
+        {visibleTabs.map((tab) => (
           <li class="kb-nav-item">
-            {item.type === 'page' ? (
-              <a class:list={['kb-masthead-link', { active: holdsCurrent(item) }]} href={item.href} aria-current={holdsCurrent(item) ? 'page' : undefined}>{item.title}</a>
-            ) : (
-              /* `name` makes the dropdowns exclusive: opening one closes the other. */
-              <details class="kb-nav-dropdown" name="kb-nav-dropdown">
-                <summary class:list={['kb-masthead-link', { active: holdsCurrent(item) }]} aria-current={holdsCurrent(item) ? 'true' : undefined}>
-                  <span>{item.title}</span>
-                  <svg class="kb-nav-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-                </summary>
-                <div class="kb-nav-panel">
-                  <NavPages pages={item.pages} currentPath={currentPath} label={item.title} />
-                </div>
-              </details>
-            )}
+            <a class:list={['kb-nav-tab', { active: isActive(tab) }]} data-kb-tab href={tab.href} aria-current={isActive(tab) ? 'page' : undefined}>
+              <span class="kb-nav-tab-label">
+                {tab.icon && <AppIcon icon={tab.icon} size={14} />}
+                <span>{tab.title}</span>
+                {tab.badge && <span class="kb-nav-tab-badge">{tab.badge}</span>}
+              </span>
+              <span class="kb-nav-tab-desc">{tab.description}</span>
+            </a>
           </li>
         ))}
+        {overflowTabs.length > 0 && (
+          <li class="kb-nav-item">
+            {/* The edge case: a sixth tab onward. A <details>, so it works without script. */}
+            <details class="kb-nav-dropdown" name="kb-nav-dropdown">
+              <summary class:list={['kb-nav-tab', 'kb-nav-more', { active: overflowHoldsActive }]} aria-current={overflowHoldsActive ? 'true' : undefined}>
+                <span class="kb-nav-tab-label">
+                  <span>More</span>
+                  <svg class="kb-nav-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </span>
+              </summary>
+              <div class="kb-nav-panel">
+                <ul class="kb-nav-pages" role="list">
+                  {overflowTabs.map((tab) => (
+                    <li>
+                      <a class:list={['kb-nav-page', { active: isActive(tab) }]} data-kb-tab href={tab.href} aria-current={isActive(tab) ? 'page' : undefined}>
+                        <span>{tabLabel(tab)}</span>
+                        <span class="kb-nav-page-desc">{tab.description}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </details>
+          </li>
+        )}
       </ul>
 
-      {/* The compact bar: tablet and narrower. Where you are, and the app's menu. */}
+      {/* Narrower screens: where you are, and the tabs as one select. */}
       <div class="kb-nav-compact">
         <a class:list={['kb-masthead-link', { active: onLibrary }]} href={libraryHref} aria-current={onLibrary ? 'page' : undefined}>Library</a>
         {app && (
@@ -133,45 +159,17 @@ const toggleLabel = app ? `Menu, ${menuLabel}` : undefined;
             <span class="kb-nav-crumb-text">{app.name}</span>
           </a>
         )}
-        {items.length > 0 && (
-          <button type="button" class="kb-nav-toggle" popovertarget="kb-nav-menu" aria-label={toggleLabel}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-            <span>Menu</span>
-          </button>
+        {tabs.length > 0 && (
+          <select class="kb-nav-select" data-kb-tab-select aria-label={selectLabel}>
+            {!activeTab && <option value="" selected disabled>Choose a section</option>}
+            {tabs.map((tab) => (
+              <option value={tab.href} selected={isActive(tab)}>{tabLabel(tab)} — {tab.description}</option>
+            ))}
+          </select>
         )}
       </div>
     </nav>
   </div>
-
-  {/* The menu sheet: the current app's pages. A popover: the top layer keeps it
-      above any sub-app stacking context, and the browser supplies Escape, light
-      dismiss and the toggle's aria-expanded. */}
-  {items.length > 0 && (
-    <div id="kb-nav-menu" class="kb-nav-sheet" popover>
-      <div class="kb-nav-sheet-head">
-        <p class="kb-nav-sheet-title">{app!.name}</p>
-        <button type="button" class="kb-nav-close" popovertarget="kb-nav-menu" popovertargetaction="hide" aria-label="Close menu">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-      <nav aria-label={menuLabel}>
-        <ul class="kb-nav-tree" role="list">
-          {items.map((item) => (
-            <li>
-              {item.type === 'page' ? (
-                <a class:list={['kb-nav-page', { active: holdsCurrent(item) }]} href={item.href} aria-current={holdsCurrent(item) ? 'page' : undefined}>{item.title}</a>
-              ) : (
-                <div class="kb-nav-group">
-                  <p class="kb-nav-section" aria-hidden="true">{item.title}</p>
-                  <NavPages pages={item.pages} currentPath={currentPath} label={item.title} />
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      </nav>
-    </div>
-  )}
 
   {/* Inside the masthead, not after it: Astro renders a component script where
       the component is, and the masthead's next sibling is the sub-app's content. */}

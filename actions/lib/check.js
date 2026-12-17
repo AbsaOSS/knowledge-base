@@ -278,10 +278,12 @@ export function checkApp(appDir, app) {
       `Check the action's "dist" input points at your build directory.`));
   }
 
-  for (const page of app.pages ?? []) {
-    if (!existsSync(join(appDir, page.path))) {
-      out.push(finding('KB-ART-002', app.slug,
-        `pages entry "${page.title}" points at "${page.path}", which is not in the built output.`));
+  for (const field of ['pages', 'navigation']) {
+    for (const page of app[field] ?? []) {
+      if (!existsSync(join(appDir, page.path))) {
+        out.push(finding('KB-ART-002', app.slug,
+          `${field} entry "${page.title}" points at "${page.path}", which is not in the built output.`));
+      }
     }
   }
 

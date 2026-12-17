@@ -2,9 +2,9 @@
  * tests/navigation.spec.js
  *
  * Unit tests for src/utils/navigation.js — the masthead's model of the apps and
- * their manifest pages. The fixture artifact exercises one manifest; these are
- * the shapes it does not: interleaved sections, an unordered manifest, an entry
- * point the manifest leaves out, nested page paths.
+ * their manifest navigation tabs. The fixture artifact exercises one manifest;
+ * these are the shapes it does not: an unordered manifest, an entry point the
+ * manifest leaves out, nested paths, icon and badge.
  */
 
 import { test, expect } from '@playwright/test';
@@ -31,10 +31,10 @@ test.describe('pageRelDir / routeHref', () => {
     // file sits in, so its route path is just the slug: the app's own href.
     const [app] = buildNavigation([{
       slug: 'app', name: 'App', entryPoint: 'docs/start/index.html',
-      pages: [{ title: 'Start notes', path: 'docs/start/notes.html', order: 0 }],
+      navigation: [{ title: 'Start notes', description: 'Notes.', path: 'docs/start/notes.html', order: 0 }],
     }], BASE);
     expect(routePathHref(BASE, 'app')).toBe(app.href);
-    expect(routePathHref(BASE, 'app/docs/start')).toBe(app.items[0].href);
+    expect(routePathHref(BASE, 'app/docs/start')).toBe(app.tabs[0].href);
     expect(routePathHref(BASE, 'demo/topics#faq')).toBe('/knowledge-base/demo/topics%23faq/');
   });
 });
@@ -48,61 +48,46 @@ test.describe('buildNavigation', () => {
     ], BASE);
     expect(nav.map((a) => a.slug)).toEqual(['zeta', 'alpha', 'ext']);
     expect(nav.map((a) => a.href)).toEqual(['/knowledge-base/zeta/', '/knowledge-base/alpha/', '/knowledge-base/ext/']);
-    expect(nav.every((a) => a.items.length === 0)).toBe(true);
+    expect(nav.every((a) => a.tabs.length === 0)).toBe(true);
     expect(nav[1].icon).toBe('book-open');
   });
 
-  test('pages sort by order; a page without a section is an entry, a section one entry of its pages', () => {
+  test('routes listed in pages are not menu entries unless the manifest also lists them in navigation', () => {
     const [app] = buildNavigation([{
       slug: 'app', name: 'App',
-      pages: [
-        { title: 'Deploy',   path: 'ops/deploy/index.html', order: 4, section: 'Operations' },
-        { title: 'Home',     path: 'index.html',            order: 0 },
-        { title: 'Install',  path: 'start/index.html',      order: 1, section: 'Getting started' },
-        { title: 'Monitor',  path: 'ops/monitor/index.html', order: 3, section: 'Operations' },
-        { title: 'Tutorial', path: 'start/tour/index.html', order: 2, section: 'Getting started' },
-        { title: 'FAQ',      path: 'faq/index.html',        order: 5 },
-      ],
+      pages: [{ title: 'Guide', path: 'guide/index.html', order: 0 }],
     }], BASE);
-    expect(app.items).toEqual([
-      { type: 'page', title: 'Home', href: '/knowledge-base/app/' },
-      { type: 'section', title: 'Getting started', pages: [
-        { title: 'Install',  href: '/knowledge-base/app/start/' },
-        { title: 'Tutorial', href: '/knowledge-base/app/start/tour/' },
-      ] },
-      { type: 'section', title: 'Operations', pages: [
-        { title: 'Monitor', href: '/knowledge-base/app/ops/monitor/' },
-        { title: 'Deploy',  href: '/knowledge-base/app/ops/deploy/' },
-      ] },
-      { type: 'page', title: 'FAQ', href: '/knowledge-base/app/faq/' },
-    ]);
+    expect(app.tabs).toEqual([]);
   });
 
-  test('a section keeps the place of its first page when the manifest interleaves', () => {
+  test('tabs sort by order and carry their description, icon and badge', () => {
     const [app] = buildNavigation([{
       slug: 'app', name: 'App',
-      pages: [
-        { title: 'A', path: 'a/index.html', order: 0, section: 'S' },
-        { title: 'B', path: 'b/index.html', order: 1 },
-        { title: 'C', path: 'c/index.html', order: 2, section: 'S' },
+      navigation: [
+        { title: 'Skills', description: 'Browse the skill catalog.', path: 'skills/index.html', order: 2, icon: 'cube', badge: '18' },
+        { title: 'Getting started', description: 'What the toolkit is.', path: 'index.html', order: 0 },
+        { title: 'Guidelines', description: 'Guides for authors.', path: 'guidelines/index.html', order: 1 },
       ],
     }], BASE);
-    expect(app.items.map((i) => `${i.type}:${i.title}`)).toEqual(['section:S', 'page:B']);
-    expect(app.items[0].pages.map((p) => p.title)).toEqual(['A', 'C']);
+    expect(app.tabs).toEqual([
+      { title: 'Getting started', description: 'What the toolkit is.', href: '/knowledge-base/app/', icon: null, badge: null },
+      { title: 'Guidelines', description: 'Guides for authors.', href: '/knowledge-base/app/guidelines/', icon: null, badge: null },
+      { title: 'Skills', description: 'Browse the skill catalog.', href: '/knowledge-base/app/skills/', icon: 'cube', badge: '18' },
+    ]);
   });
 
   test('an entry point the manifest leaves out is reached through the app, not added', () => {
     const [app] = buildNavigation([{
       slug: 'app', name: 'App',
-      pages: [{ title: 'Guide', path: 'guide/index.html', order: 0 }],
+      navigation: [{ title: 'Guide', description: 'The guide.', path: 'guide/index.html', order: 0 }],
     }], BASE);
     expect(app.href).toBe('/knowledge-base/app/');
-    expect(app.items).toEqual([{ type: 'page', title: 'Guide', href: '/knowledge-base/app/guide/' }]);
+    expect(app.tabs.map((t) => t.href)).toEqual(['/knowledge-base/app/guide/']);
   });
 
   test('an iframe entry is a link even if it somehow carries pages', () => {
-    const [app] = buildNavigation([{ slug: 'x', name: 'X', type: 'iframe', url: 'https://e.com', pages: [{ title: 'P', path: 'p/index.html', order: 0 }] }], BASE);
-    expect(app.items).toEqual([]);
+    const [app] = buildNavigation([{ slug: 'x', name: 'X', type: 'iframe', url: 'https://e.com', navigation: [{ title: 'P', description: 'P.', path: 'p/index.html', order: 0 }] }], BASE);
+    expect(app.tabs).toEqual([]);
   });
 });
 
