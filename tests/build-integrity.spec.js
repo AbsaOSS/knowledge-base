@@ -39,8 +39,9 @@ test('telemetry configuration uses escaped metadata, not inline scripts', () => 
     return Object.fromEntries(metas.map(({ name, content }) => [name, JSON.parse(content)]));
   };
   const config = metadata(read('index.html'))['kb-telemetry'];
-  expect(Object.keys(config).sort()).toEqual(['application', 'enabled', 'environment', 'eventNamespace', 'version']);
+  expect(Object.keys(config).sort()).toEqual(['application', 'customEnabled', 'enabled', 'environment', 'eventNamespace', 'version']);
   expect(config.application).toBe('knowledge-base');
+  expect(config.customEnabled).toBe(true);
   expect(config.version).toMatch(SOURCE_VERSION);
   expect(metadata(read('index.html'))['kb-telemetry-page']).toEqual({ page: '/' });
   expect(metadata(read('user-guide/index.html'))['kb-telemetry-page']).toEqual({ app: 'user-guide', page: '/' });

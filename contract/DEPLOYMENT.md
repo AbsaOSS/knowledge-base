@@ -24,6 +24,7 @@ application root).
 ```json
 {
   "enabled": true,
+  "customEnabled": true,
   "application": "documentation",
   "environment": "TEST",
   "eventNamespace": "com.example"
@@ -33,6 +34,7 @@ application root).
 | Field | Contract |
 |---|---|
 | `enabled` | Boolean. Enable only in environments approved for telemetry, and keep it in step with the shell's own telemetry switch. |
+| `customEnabled` | Optional boolean, defaults to `false`. Set to `true` to enable KB scenarios, BI events and logging; it cannot override `enabled: false` and does not control shell RUM. |
 | `application` | Non-empty string; the fragment's identity, distinct from the host's. |
 | `environment` | Non-empty string; the deployment label. |
 | `eventNamespace` | Non-empty string; the host's Watchtower event namespace. |
@@ -72,12 +74,13 @@ export function connectShell(window) {
 `connectShell` is called once per page realm. Returning `null` means "not in
 my shell": nothing is forwarded or reported. `ready()` (or `failed()`, when no
 knowledge base masthead rendered) is called on each page activation — the
-initial load and each internal navigation — regardless of `enabled`, so a
-shell's readiness protocol keeps working with event forwarding off. An adapter
-whose shell expects a single answer deduplicates the calls itself. Events are
-forwarded only when `enabled` is true and `channelName` is a non-empty string;
-the shared default channel is never used. A throwing adapter is contained and
-the page falls back to running shell-less.
+initial load and each internal navigation — regardless of `enabled` or
+`customEnabled`, so a shell's readiness protocol keeps working with event
+forwarding off. An adapter whose shell expects a single answer deduplicates the
+calls itself. Forwarding is available when `enabled` is true and `channelName`
+is a non-empty string. KB scenarios, BI events and logging additionally require
+`customEnabled: true`. The shared default channel is never used. A throwing
+adapter is contained and the page falls back to running shell-less.
 
 When the shell removes the knowledge base, the knowledge base disposes its
 telemetry, the adapter's `dispose()` included, on `unload` or on a
