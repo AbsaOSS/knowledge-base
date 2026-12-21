@@ -72,8 +72,13 @@ for you before it packs anything.
       "entryPoint": "index.html",
       "pages": [
         { "title": "Overview",        "path": "index.html",                 "order": 1 },
-        { "title": "Getting Started", "path": "getting-started/index.html", "order": 2 },
+        { "title": "Guides",          "path": "guides/index.html",          "order": 2 },
         { "title": "Configuration",   "path": "configuration/index.html",   "order": 3, "section": "Reference" }
+      ],
+      "navigation": [
+        { "title": "Overview",      "description": "What this app is and how to start.",  "path": "index.html",               "order": 1 },
+        { "title": "Guides",        "description": "Step-by-step guides for common tasks.", "path": "guides/index.html",        "order": 2 },
+        { "title": "Configuration", "description": "Every setting and what it does.",     "path": "configuration/index.html", "order": 3, "badge": "12" }
       ]
     }
   ]
@@ -95,6 +100,12 @@ The two worth reading before you start:
   route list, with your titles and your ordering. Absent, the knowledge base
   crawls your output for HTML and derives titles from the documents. Generate it
   from whatever your site generator already knows about its navigation.
+- **`navigation`** is optional and defines the masthead tabs, per the Knowledge
+  Base navigation guidelines. Only entries listed here appear: a page in `pages`,
+  or a crawled file, is never added on its own. Each tab needs a noun `title` and a
+  one-line `description`; `icon` and `badge` are optional; the first tab is the
+  context tab; five show, the rest fall into a "More" dropdown. Absent, the
+  masthead carries only the Library and app links.
 
 ---
 

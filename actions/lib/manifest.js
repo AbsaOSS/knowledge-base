@@ -113,6 +113,7 @@ export function buildManifest(apps) {
       ...(app.tags?.length ? { tags: app.tags }            : {}),
       entryPoint:  app.entryPoint ?? 'index.html',
       ...(app.pages?.length ? { pages: app.pages }         : {}),
+      ...(app.navigation?.length ? { navigation: app.navigation } : {}),
     })),
   };
   return validateManifest(manifest, 'the manifest derived from your workflow inputs');

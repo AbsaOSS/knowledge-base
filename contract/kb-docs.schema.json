@@ -73,6 +73,56 @@
           "minItems": 1,
           "description": "Navigation manifest. When present it is the authoritative route list for the app and the knowledge base does not crawl the directory.",
           "items": { "$ref": "#/definitions/page" }
+        },
+        "navigation": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The masthead tabs shown while the app is viewed, in `order`. Only entries listed here appear; a page in `pages` or a crawled file is not added automatically. The first tab is the app's context tab. Up to five show as tabs; a sixth and beyond collapse into a trailing More dropdown.",
+          "items": { "$ref": "#/definitions/tab" }
+        }
+      }
+    },
+    "tab": {
+      "type": "object",
+      "required": ["title", "description", "path", "order"],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Tab label: a plain noun naming the area (Skills, Guidelines), never a verb."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "One-line hint of what the tab contains. Mandatory: it is shown under the label and beside each option in the mobile select."
+        },
+        "path": {
+          "type": "string",
+          "description": "Path to the tab's landing HTML file, relative to the app's directory in the archive.",
+          "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\\\]+$"
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Sort position in the tab bar (lower sorts first)."
+        },
+        "icon": {
+          "type": "string",
+          "description": "Optional icon from the supported set, shown before the label. An unrecognised value is ignored.",
+          "enum": [
+            "book-open", "cube", "chip", "chart-bar", "shield",
+            "cog", "terminal", "globe", "layers", "lightning-bolt",
+            "document", "collection", "puzzle", "database"
+          ]
+        },
+        "badge": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "Optional count or newness cue shown after the label, e.g. \"18\" or \"New\"."
         }
       }
     },

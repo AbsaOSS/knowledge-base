@@ -78,6 +78,62 @@ test.describe('Shadow-DOM isolation', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+// The masthead tabs inside the fragment. Its script runs in reframed's iframe
+// while the markup lives in the host's shadow tree; the More dropdown and the
+// narrow-screen select must still work there, after a router swap as much as on
+// first load, and the tabs must follow the app the swap brought in.
+test.describe('Masthead tabs, embedded', () => {
+  const SHOWCASE = '/knowledge-base/guide-mirror/';
+  const HANDBOOK = '/knowledge-base/handbook/';
+
+  test('the More dropdown opens, closes on Escape and outside clicks, and navigates — before and after a swap', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await gotoFragment(page, HANDBOOK);
+    await waitForFragmentText(page, /Handbook/);
+    const summary = page.locator('.kb-nav-bar summary', { hasText: 'More' });
+    const details = page.locator('.kb-nav-bar details.kb-nav-dropdown');
+
+    for (const round of ['first load', 'after a swap']) {
+      await summary.click();
+      await expect(details, round).toHaveAttribute('open', '');
+      await page.keyboard.press('Escape');
+      await expect(details, `${round}: Escape`).not.toHaveAttribute('open', '');
+      await expect(summary, `${round}: focus returns to the toggle`).toBeFocused();
+
+      await summary.click();
+      await page.locator('#host-shell-header').click();
+      await expect(details, `${round}: outside click`).not.toHaveAttribute('open', '');
+
+      if (round === 'first load') {
+        // Library, then back into the app: the masthead is swapped twice.
+        await clickFragmentLink(page, '#kb-masthead .kb-nav-bar a[href="/knowledge-base/"]');
+        await expect(page.locator('.kb-nav-bar > li')).toHaveCount(1);
+        await clickFragmentLink(page, `a.kb-card[href="${HANDBOOK}"]`);
+        await expect(summary).toBeVisible();
+      }
+    }
+
+    await summary.click();
+    await page.locator('.kb-nav-panel a', { hasText: 'FAQ' }).click();
+    await expect.poll(async () => page.locator('.kb-nav-bar summary.active').textContent()).toContain('More');
+    expect(await hostStillAlive(page)).toBe(true);
+  });
+
+  test('the tab select shows the app\'s tabs and navigates', async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 800 });
+    await gotoFragment(page, SHOWCASE);
+    await waitForFragmentText(page, /Guide Mirror/);
+    const select = page.locator('.kb-nav-select');
+    await expect(select).toBeVisible();
+    await expect(select).toHaveValue(SHOWCASE);
+    await expect(select.locator('option')).toHaveCount(4);
+    await select.selectOption('/knowledge-base/guide-mirror/docs/');
+    await expect.poll(async () => page.locator('.kb-nav-select').inputValue()).toBe('/knowledge-base/guide-mirror/docs/');
+    await expect(page.locator('.kb-nav-compact .kb-nav-crumb')).toContainText('Guide Mirror');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 test.describe('Landing catalog', () => {
   test.beforeEach(async ({ page }) => { await gotoFragment(page, '/knowledge-base/'); });
 

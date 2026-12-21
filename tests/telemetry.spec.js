@@ -55,7 +55,7 @@ test('reports shell readiness once per activation and records no page views of i
 
   await page.locator('a.kb-card[href="/knowledge-base/user-guide/"]').click();
   await expect.poll(async () => (await readiness(page)).length).toBe(2);
-  await page.locator('a.kb-masthead-link').filter({ hasText: 'Library' }).click();
+  await page.locator('a.kb-masthead-link:visible').filter({ hasText: 'Library' }).click();
   await expect.poll(async () => (await readiness(page)).length).toBe(3);
   await page.locator('a.kb-card[href="/knowledge-base/user-guide/"]').click();
   await expect.poll(async () => (await readiness(page)).length).toBe(4);
@@ -100,7 +100,7 @@ test.describe('Opening a page', () => {
   test('records each page opened with its app, route template and steps', async ({ page }) => {
     await page.locator('a.kb-card[href="/knowledge-base/user-guide/"]').click();
     await expect.poll(async () => (await pageOpens(page)).length).toBe(1);
-    await page.locator('a.kb-masthead-link').filter({ hasText: 'Library' }).click();
+    await page.locator('a.kb-masthead-link:visible').filter({ hasText: 'Library' }).click();
     await expect.poll(async () => (await pageOpens(page)).length).toBe(2);
 
     const [doc, library] = await pageOpens(page);
@@ -252,7 +252,7 @@ test.describe('Library card clicks', () => {
     await expect.poll(() => readiness(page)).toEqual(['ready']);
     await page.locator('a.kb-card[href="/knowledge-base/user-guide/"]').click();
     await expect.poll(async () => (await cardClicks(page)).length).toBe(1);
-    await page.locator('a.kb-masthead-link').filter({ hasText: 'Library' }).click();
+    await page.locator('a.kb-masthead-link:visible').filter({ hasText: 'Library' }).click();
     await page.locator('a.kb-card[href="/knowledge-base/guide-mirror/"]').click();
     await expect.poll(async () => (await cardClicks(page)).length).toBe(2);
     await expect(page.locator('.kb-masthead--compact')).toBeVisible();
@@ -268,7 +268,7 @@ test.describe('Library card clicks', () => {
   test('a deep link and masthead links record no card click', async ({ page }) => {
     await gotoBoundFragment(page, '/knowledge-base/user-guide/');
     await expect.poll(() => readiness(page)).toEqual(['ready']);
-    await page.locator('a.kb-masthead-link').filter({ hasText: 'Library' }).click();
+    await page.locator('a.kb-masthead-link:visible').filter({ hasText: 'Library' }).click();
     await expect.poll(() => readiness(page)).toEqual(['ready', 'ready']);
     expect(await cardClicks(page)).toEqual([]);
   });
