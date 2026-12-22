@@ -5,7 +5,7 @@ description = "Read-only MCP server for the knowledge base documentation"
 license = "Apache-2.0"
 requires-python = ">=3.14"
 dependencies = [
-    "mcp==2.3.0",
+    "mcp==2.4.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "uvicorn>=0.57.0",
