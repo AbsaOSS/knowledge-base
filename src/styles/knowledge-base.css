@@ -185,9 +185,11 @@ body, wf-body {
 /* Compact mode: app pages — only the nav strip is shown */
 .kb-masthead--compact {
   display: flex;
-  align-items: center;
+  align-items: stretch;
 }
 .kb-masthead--compact .kb-masthead-inner {
+  max-width: none;
+  margin: 0;
   flex: 1;
   min-width: 0;
   padding-top: 0;
@@ -198,36 +200,33 @@ body, wf-body {
 .kb-masthead--compact .kb-masthead-desc {
   display: none;
 }
+.kb-masthead--compact .kb-masthead-inner { display: flex; }
 .kb-masthead--compact .kb-masthead-nav {
+  flex: 1;
   margin: 0;
+  align-items: stretch;
 }
 
-/* Brand wordmark — out of flow, in the left gutter of the centred 72rem
-   column, so the links sit exactly where they do on the catalog (as a flex
-   item it took its width out of that column and moved every link). It shows
-   only from 90rem, where the gutter is wide enough for it: at ~88rem the
-   column's own padding starts to pass under the wordmark, and below that the
-   wordmark would sit on top of the Library link. */
+/* Brand wordmark — a link back to the catalog, the first item of the strip. */
 .kb-masthead-brand {
-  display: none;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0.625rem 0 0.625rem 1.5rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--text-heading);
+  white-space: nowrap;
+  text-decoration: none;
 }
-.kb-masthead--compact { position: relative; }
-@media (min-width: 90rem) {
-  .kb-masthead--compact .kb-masthead-brand {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    display: flex;
-    align-items: center;
-    padding-left: 2.5rem;
-    font-size: 0.9375rem;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    color: var(--text-heading);
-    white-space: nowrap;
-    pointer-events: none;
-  }
+.kb-masthead-brand:hover { color: var(--color-kb-500); }
+@media (min-width: 768px) {
+  .kb-masthead--compact .kb-masthead-brand { padding-left: 2.5rem; }
+}
+.kb-masthead--compact .kb-masthead-inner { padding-left: 1rem; padding-right: 1.5rem; }
+@media (min-width: 768px) {
+  .kb-masthead--compact .kb-masthead-inner { padding-left: 1rem; padding-right: 2.5rem; }
 }
 
 .kb-masthead-eyebrow {
@@ -277,8 +276,7 @@ body, wf-body {
    manifest (see Masthead.astro). Tablet first: below 1024px only the compact
    bar shows — Library, the current app and a Menu button opening the sheet —
    so nothing has to fit a row it cannot. From 1024px the full bar shows
-   instead, and wraps rather than scrolls or clips when an app has more
-   entries than one row holds. */
+   instead, on one row that never wraps. */
 .kb-masthead-nav {
   display: flex;
   align-items: center;
@@ -297,10 +295,11 @@ body, wf-body {
 @media (min-width: 1024px) {
   .kb-nav-bar {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 0 0.25rem;
     min-width: 0;
+    flex: 1;
   }
   .kb-nav-compact { display: none; }
 }
@@ -308,7 +307,10 @@ body, wf-body {
 /* Wrapping moves whole entries between rows; an entry wider than a row on its
    own (a 128-character title, an unspaced app name) has to break inside. */
 .kb-nav-bar > li { min-width: 0; max-width: 100%; }
-.kb-nav-bar .kb-masthead-link { white-space: normal; overflow-wrap: anywhere; }
+.kb-nav-bar { align-items: stretch; }
+.kb-nav-bar > .kb-nav-item { display: flex; }
+.kb-nav-bar .kb-nav-item > .kb-nav-tab { box-sizing: border-box; width: 100%; justify-content: center; }
+.kb-nav-bar .kb-masthead-link { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kb-nav-bar .kb-masthead-link > span { min-width: 0; }
 
 /* The current app: its name, then a chevron marking what follows as its own. */
@@ -358,7 +360,7 @@ body, wf-body {
 .kb-nav-chevron { transition: transform var(--transition); }
 details[open] > summary .kb-nav-chevron { transform: rotate(180deg); }
 
-/* The More dropdown: the tabs past the fifth. */
+/* The More dropdown: the tabs past the eighth. */
 .kb-nav-panel {
   position: absolute;
   top: 100%;
@@ -397,8 +399,7 @@ details[open] > summary .kb-nav-chevron { transform: rotate(180deg); }
 .kb-nav-crumb { min-width: 0; flex-shrink: 1; }
 .kb-nav-crumb-text { overflow: hidden; text-overflow: ellipsis; }
 
-/* The tabs the manifest defines: label row, with the mandatory description
-   beneath. The active tab carries the brand underline and colour. */
+/* The tabs the manifest defines: label row; the description is its hover hint. The active tab carries the brand underline and colour. */
 .kb-nav-tab {
   display: flex;
   flex-direction: column;
@@ -436,7 +437,12 @@ details[open] > summary .kb-nav-chevron { transform: rotate(180deg); }
   background: var(--color-kb-50);
   border-radius: 999px;
 }
-.kb-nav-tab-desc,
+.kb-nav-bar .kb-nav-tab-label { max-width: 100%; }
+.kb-nav-bar .kb-nav-tab-label > span:not(.kb-nav-tab-badge) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .kb-nav-page-desc {
   font-size: 0.6875rem;
   font-weight: 400;

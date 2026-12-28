@@ -110,7 +110,7 @@ Library and app links.
 | `badge` | ☐ | 1–16 characters, e.g. `"18"` or `"New"`, shown after the label. |
 
 - The **first** tab is the app's context tab: what the app is and how to start.
-- Up to **five** tabs show; a sixth onward collapse into one trailing "More"
+- Up to **eight** tabs show; a ninth onward collapse into one trailing "More"
   dropdown. Treat that as a signal to merge tabs or move content to a sidebar.
 - A tab is active while the viewer is on its page or any page below its route.
 - Below 1024px the tabs become one `<select>` showing the current tab.

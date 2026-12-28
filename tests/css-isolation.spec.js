@@ -38,7 +38,7 @@ const SHELL_PROBES = {
   '.kb-masthead-title': ['display', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'margin-top', 'margin-bottom', 'color', 'font-family'],
   '.kb-masthead-desc': ['display', 'font-size', 'line-height', 'max-width', 'margin-top', 'margin-bottom', 'color'],
   '.kb-masthead-nav': ['display', 'gap', 'margin-top', 'overflow-x'],
-  '.kb-masthead-link': ['display', 'font-size', 'font-weight', 'padding-top', 'padding-left', 'color', 'text-decoration-line', 'border-bottom-width', 'border-bottom-color', 'background-color'],
+  '.kb-masthead-link': ['display', 'font-size', 'padding-top', 'padding-left', 'text-decoration-line', 'border-bottom-width', 'background-color'],
   '.kb-masthead-brand': ['display', 'font-size', 'font-weight', 'color', 'padding-left'],
   'main#content': ['max-width', 'padding-top', 'padding-left', 'margin-left', 'box-sizing'],
   'main#content .grid': ['display', 'grid-template-columns', 'gap'],

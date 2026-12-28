@@ -106,8 +106,8 @@ test.describe('Masthead tabs, embedded', () => {
 
       if (round === 'first load') {
         // Library, then back into the app: the masthead is swapped twice.
-        await clickFragmentLink(page, '#kb-masthead .kb-nav-bar a[href="/knowledge-base/"]');
-        await expect(page.locator('.kb-nav-bar > li')).toHaveCount(1);
+        await clickFragmentLink(page, '#kb-masthead a.kb-masthead-brand');
+        await expect(page.locator('.kb-nav-bar > li')).toHaveCount(0);
         await clickFragmentLink(page, `a.kb-card[href="${HANDBOOK}"]`);
         await expect(summary).toBeVisible();
       }

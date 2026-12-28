@@ -8,15 +8,15 @@
 //
 // Navigation follows the Knowledge Base navigation guidelines. It is scoped to
 // the app being viewed and built from its manifest (src/utils/navigation.js):
-// "Library", the app's name, then the app's tabs — only those the manifest's
-// `navigation` lists, each with its mandatory one-line description and an
-// optional icon and badge. Up to five show as tabs; a sixth and beyond
+// the app's name, then the app's tabs — only those the manifest's
+// `navigation` lists, each with its mandatory one-line description (a hover hint in the bar) and an
+// optional icon and badge. Up to eight show as tabs; a ninth and beyond
 // collapse into one trailing "More" dropdown. The tab holding the page being
 // viewed is the active one. Tabs are plain links, so each is addressable and
 // back/forward work; the script remembers the last tab per app.
 //
 // Two renderings of the same tabs, switched by CSS at the tablet breakpoint:
-//   • the bar    — wide screens; a row of tabs, the description under each label
+//   • the bar    — wide screens; a row of tabs, the description as a hover hint
 //   • the select — narrower; one native <select> showing the current tab, every
 //                  option carrying its description (a script follows the choice)
 // Not a hamburger and not a scrolling row.
@@ -46,7 +46,7 @@ const onLibrary = !activeApp;
 const app = activeApp && navigationFor(loadRegistry(process.cwd()), base).find((entry) => entry.slug === activeApp.slug);
 const tabs = app?.tabs ?? [];
 
-const MAX_TABS = 5;
+const MAX_TABS = 8;
 const visibleTabs = tabs.slice(0, MAX_TABS);
 const overflowTabs = tabs.slice(MAX_TABS);
 
@@ -70,7 +70,7 @@ const selectLabel = app ? `${app.name} sections` : undefined;
     outlives its page inside a web fragment cannot restyle anything in here. */}
 <div id="kb-masthead" class={`kb-shell kb-masthead${onLibrary ? '' : ' kb-masthead--compact'}`} data-kb-app={activeApp?.slug} data-kb-active-tab={activeTab?.href}>
   {!onLibrary && (
-    <span class="kb-masthead-brand" aria-hidden="true">Knowledge base</span>
+    <a class="kb-masthead-brand" href={libraryHref}>Knowledge base</a>
   )}
   <div class="kb-masthead-inner">
     <div class="kb-masthead-eyebrow animate-fade-up">
@@ -97,9 +97,6 @@ const selectLabel = app ? `${app.name} sections` : undefined;
     <nav class="kb-masthead-nav" aria-label="Knowledge base">
       {/* The bar: wide screens. */}
       <ul class="kb-nav-bar" role="list">
-        <li>
-          <a class:list={['kb-masthead-link', { active: onLibrary }]} href={libraryHref} aria-current={onLibrary ? 'page' : undefined}>Library</a>
-        </li>
         {app && (
           <li class="kb-nav-scope">
             <a class:list={['kb-masthead-link', 'kb-nav-app-link', { active: appIsPage }]} href={app.href} aria-current={appIsPage ? 'page' : 'true'}>
@@ -113,19 +110,18 @@ const selectLabel = app ? `${app.name} sections` : undefined;
         )}
         {visibleTabs.map((tab) => (
           <li class="kb-nav-item">
-            <a class:list={['kb-nav-tab', { active: isActive(tab) }]} data-kb-tab href={tab.href} aria-current={isActive(tab) ? 'page' : undefined}>
+            <a class:list={['kb-nav-tab', { active: isActive(tab) }]} data-kb-tab href={tab.href} title={tab.description} aria-current={isActive(tab) ? 'page' : undefined}>
               <span class="kb-nav-tab-label">
                 {tab.icon && <AppIcon icon={tab.icon} size={14} />}
                 <span>{tab.title}</span>
                 {tab.badge && <span class="kb-nav-tab-badge">{tab.badge}</span>}
               </span>
-              <span class="kb-nav-tab-desc">{tab.description}</span>
             </a>
           </li>
         ))}
         {overflowTabs.length > 0 && (
           <li class="kb-nav-item">
-            {/* The edge case: a sixth tab onward. A <details>, so it works without script. */}
+            {/* The edge case: a ninth tab onward. A <details>, so it works without script. */}
             <details class="kb-nav-dropdown" name="kb-nav-dropdown">
               <summary class:list={['kb-nav-tab', 'kb-nav-more', { active: overflowHoldsActive }]} aria-current={overflowHoldsActive ? 'true' : undefined}>
                 <span class="kb-nav-tab-label">
@@ -152,7 +148,6 @@ const selectLabel = app ? `${app.name} sections` : undefined;
 
       {/* Narrower screens: where you are, and the tabs as one select. */}
       <div class="kb-nav-compact">
-        <a class:list={['kb-masthead-link', { active: onLibrary }]} href={libraryHref} aria-current={onLibrary ? 'page' : undefined}>Library</a>
         {app && (
           <a class:list={['kb-masthead-link', 'kb-nav-app-link', 'kb-nav-crumb', { active: appIsPage }]} href={app.href} aria-current={appIsPage ? 'page' : 'true'}>
             <AppIcon icon={app.icon} size={14} />

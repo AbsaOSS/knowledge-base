@@ -375,7 +375,7 @@ test.describe('Masthead', () => {
     }
   });
 
-  /** The wide bar: Library, the current app and its tabs. */
+  /** The wide bar: the current app and its tabs. */
   const bar = (html) => html.match(/<ul class="kb-nav-bar"[\s\S]*?<\/ul><div class="kb-nav-compact"/)?.[0] ?? '';
   /** Every element carrying aria-current, as `value → text`. */
   const current = (html) => [...html.matchAll(/<(a|summary)\b[^>]*aria-current="([^"]+)"[^>]*>([\s\S]*?)<\/\1>/g)]
@@ -383,10 +383,10 @@ test.describe('Masthead', () => {
   /** Positions of `>name<` in html, -1 for a missing name. */
   const positions = (html, names) => names.map((name) => html.indexOf(`>${name}<`));
   /** The bar's tab links as `{ title, description, href, active }`, visible tabs first. */
-  const tabs = (html) => [...html.matchAll(/<a class="kb-nav-tab([^"]*)" data-kb-tab href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)]
-    .map(([, cls, href, inner]) => ({
+  const tabs = (html) => [...html.matchAll(/<a class="kb-nav-tab([^"]*)" data-kb-tab href="([^"]+)" title="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)]
+    .map(([, cls, href, description, inner]) => ({
       title:       inner.match(/<span class="kb-nav-tab-label">[\s\S]*?<span>([^<]+)<\/span>/)?.[1],
-      description: inner.match(/<span class="kb-nav-tab-desc">([^<]+)</)?.[1],
+      description,
       href,
       active:      /\bactive\b/.test(cls),
     }));
@@ -407,17 +407,17 @@ test.describe('Masthead', () => {
     ['Customising',  '/knowledge-base/guide-mirror/docs/customising/',      'Change the look and behaviour.'],
   ];
 
-  test('on the catalog the bar holds the Library alone: the catalog is the way to an app', () => {
+  test('on the catalog the bar lists no app: the catalog is the way to an app', () => {
     const html = read('index.html');
     expect(positions(bar(html), APPS).every((i) => i < 0), 'an app is listed on the catalog').toBe(true);
-    expect(bar(html)).toContain('>Library<');
+    expect(bar(html)).not.toContain('>Library<');
     expect(html).not.toContain('class="kb-nav-select"');
   });
 
-  test('an app page shows Library, the app, then only that app\'s tabs, in manifest order', () => {
+  test('an app page links back to the catalog, shows the app, then only that app\'s tabs, in manifest order', () => {
     for (const p of ['guide-mirror/index.html', 'guide-mirror/docs/index.html', 'guide-mirror/docs/adding-pages/index.html']) {
       const html = bar(read(p));
-      expect(positions(html, ['Library', 'Guide Mirror']).every((i) => i >= 0), `Library or app missing on ${p}`).toBe(true);
+      expect(positions(html, ['Guide Mirror']).every((i) => i >= 0) && read(p).includes('class="kb-masthead-brand" href="/knowledge-base/"'), `brand link or app missing on ${p}`).toBe(true);
       expect(tabs(html).map((t) => [t.title, t.href, t.description]), `tabs on ${p}`).toEqual(MIRROR_TABS);
       const others = positions(html, APPS.filter((name) => name !== 'Guide Mirror'));
       expect(others.every((i) => i < 0), `another app is listed on ${p}`).toBe(true);
@@ -435,9 +435,9 @@ test.describe('Masthead', () => {
     }
   });
 
-  test('at most five tabs show; the rest sit in one trailing More dropdown', () => {
+  test('at most eight tabs show; the rest sit in one trailing More dropdown', () => {
     const html = bar(read('handbook/index.html'));
-    expect(tabs(html).map((t) => t.title)).toEqual(['Showcase', 'Overview', 'Customising', 'Adding Pages', 'New Page']);
+    expect(tabs(html).map((t) => t.title)).toEqual(['Showcase', 'Overview', 'Customising', 'Adding Pages', 'New Page', 'Glossary', 'Changelog', 'Support']);
     const dropdowns = html.match(/<details class="kb-nav-dropdown"[\s\S]*?<\/details>/g) ?? [];
     expect(dropdowns).toHaveLength(1);
     expect(dropdowns[0]).toMatch(/<span>More<\/span>/);
@@ -472,8 +472,8 @@ test.describe('Masthead', () => {
     }
   });
 
-  test('on the catalog, Library is the current page', () => {
-    expect(current(bar(read('index.html')))).toEqual(['page → Library']);
+  test('on the catalog, nothing in the bar is marked current', () => {
+    expect(current(bar(read('index.html')))).toEqual([]);
   });
 
   test('on a tab page, that tab is active and the app is marked as holding it', () => {
