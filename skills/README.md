@@ -8,6 +8,7 @@ so the same files load in Claude Code, GitHub Copilot, and any other agent that 
 | Skill | What it does |
 |---|---|
 | [`kb-docs-add`](./kb-docs-add) | Onboards a repository's documentation into the knowledge base: picks single-page / packaged / iframe, writes only the files the contract requires, and maps every publishing error to its fix |
+| [`kb-docs-verify`](./kb-docs-verify) | Verifies an onboarded repo against the current contract: runs the checker, maps each rule ID to a fix, and reviews `kb-docs.json` for missing optional parts (icon, tags, pages, navigation), asking whether each gap is intentional or proposing values |
 
 ## Install
 
