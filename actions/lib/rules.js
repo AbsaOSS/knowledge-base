@@ -14,10 +14,12 @@
 export const RULES = Object.freeze({
   'KB-MAN-001': { severity: 'error',   title: 'kb-docs.json exists and satisfies the schema' },
   'KB-ART-001': { severity: 'error',   title: 'The entry point exists in the built output' },
-  'KB-ART-002': { severity: 'error',   title: 'Every pages entry exists in the built output' },
+  'KB-ART-002': { severity: 'error',   title: 'Every pages entry and navigation tab exists in the built output' },
   'KB-ART-003': { severity: 'error',   title: 'Each app contains HTML' },
   'KB-ART-004': { severity: 'warning', title: 'The artifact is at most 20 MB' },
   'KB-ART-005': { severity: 'error',   title: 'The artifact is at most 100 MB' },
+  'KB-ART-006': { severity: 'error',   title: 'Every navigation tab has a built page' },
+  'KB-ART-007': { severity: 'warning', title: 'The navigation tabs are well-formed' },
   'KB-HTML-001': { severity: 'error',   title: 'Every page is marked headless' },
   'KB-HTML-002': { severity: 'error',   title: 'No <base> element' },
   'KB-HTML-003': { severity: 'error',   title: 'No root-relative URLs' },

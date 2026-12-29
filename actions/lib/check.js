@@ -260,6 +260,37 @@ function checkHtml(html, where) {
   return out;
 }
 
+/** Most tabs the masthead shows before the rest collapse into "More". */
+const VISIBLE_TABS = 8;
+
+/**
+ * The `navigation` tabs: each landing file exists and has a built page, and the
+ * list is the shape the masthead lays out well.
+ */
+function checkNavigation(appDir, app, entryPoint) {
+  const out = [];
+  const tabs = app.navigation ?? [];
+  const routed = app.pages?.length ? new Set([entryPoint, ...app.pages.map((page) => page.path)]) : null;
+  for (const tab of tabs) {
+    if (!existsSync(join(appDir, tab.path))) {
+      out.push(finding('KB-ART-002', app.slug,
+        `navigation tab "${tab.title}" points at "${tab.path}", which is not in the built output.`));
+    } else if (routed && !routed.has(tab.path)) {
+      out.push(finding('KB-ART-006', app.slug,
+        `navigation tab "${tab.title}" points at "${tab.path}", which is not listed in "pages", so no page is built for it.`));
+    }
+  }
+  const orders = tabs.map((tab) => tab.order);
+  if (new Set(orders).size !== orders.length) {
+    out.push(finding('KB-ART-007', app.slug, 'two navigation tabs share the same "order", so their position is not defined.'));
+  }
+  if (tabs.length > VISIBLE_TABS) {
+    out.push(finding('KB-ART-007', app.slug,
+      `navigation lists ${tabs.length} tabs; only the first ${VISIBLE_TABS} show, the rest collapse into "More".`));
+  }
+  return out;
+}
+
 /**
  * Checks one app's built output.
  *
@@ -284,6 +315,7 @@ export function checkApp(appDir, app) {
         `pages entry "${page.title}" points at "${page.path}", which is not in the built output.`));
     }
   }
+  out.push(...checkNavigation(appDir, app, entryPoint));
 
   const pages = htmlFiles(appDir);
   if (pages.length === 0) {

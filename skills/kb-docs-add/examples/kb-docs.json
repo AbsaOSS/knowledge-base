@@ -10,8 +10,13 @@
       "entryPoint": "index.html",
       "pages": [
         { "title": "Overview",        "path": "index.html",                 "order": 1 },
-        { "title": "Getting Started", "path": "getting-started/index.html", "order": 2 },
+        { "title": "Guides",          "path": "guides/index.html",          "order": 2 },
         { "title": "Configuration",   "path": "configuration/index.html",   "order": 3, "section": "Reference" }
+      ],
+      "navigation": [
+        { "title": "Overview",      "description": "What this app is and how to start.",  "path": "index.html",               "order": 1 },
+        { "title": "Guides",        "description": "Step-by-step guides for common tasks.", "path": "guides/index.html",        "order": 2 },
+        { "title": "Configuration", "description": "Every setting and what it does.",     "path": "configuration/index.html", "order": 3, "badge": "12" }
       ]
     }
   ]

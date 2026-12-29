@@ -244,6 +244,9 @@ export function expandManifest(entry, manifest, root) {
       // The navigation manifest, when the publisher supplied one. Absent means
       // the build crawls the directory instead.
       pages:       normalisePages(app.pages, appDir, where),
+      // The masthead tabs. Separate from `pages` on purpose: a route is not a
+      // tab until the publisher says so.
+      navigation:  normaliseNavigation(app.navigation, appDir, where, { pages: app.pages, entryPoint: app.entryPoint ?? 'index.html' }),
       // Carried through from the registry entry: the only two things apps.json
       // still gets to say about an app it did not describe.
       ...(entry.headless === undefined ? {} : { headless: entry.headless }),
@@ -252,6 +255,16 @@ export function expandManifest(entry, manifest, root) {
   }
 
   return apps;
+}
+
+/**
+ * Throws unless `path` stays inside the app's directory. A prebuilt artifact's
+ * manifest is read without the publishing schema, so `../other-app/index.html`
+ * would otherwise resolve to a file that exists in a sibling app.
+ */
+function assertAppRelative(path, at, title) {
+  const traverses = path.startsWith('/') || path.includes('\\') || path.split('/').includes('..');
+  if (traverses) throw new Error(`${at} ("${title}") has the path "${path}", which must stay inside the app's directory.`);
 }
 
 /**
@@ -272,12 +285,56 @@ function normalisePages(pages, appDir, where) {
     if (!Number.isInteger(page.order)) {
       throw new Error(`${where} pages[${i}] ("${page.title}") needs an integer "order".`);
     }
+    assertAppRelative(page.path, `${where} pages[${i}]`, page.title);
     if (!existsSync(join(appDir, page.path))) {
       throw new Error(
         `${where} pages[${i}] ("${page.title}") points at "${page.path}", which is not in the artifact.`,
       );
     }
     kept.push({ title: page.title, path: page.path, order: page.order, section: page.section ?? null });
+  }
+  return kept.sort((a, b) => a.order - b.order);
+}
+
+/**
+ * Validates and sorts the `navigation` tabs. A tab without a description is an
+ * error: the navigation guidelines make the hint mandatory, and a build that
+ * quietly shipped an unlabelled tab would hide the omission.
+ */
+function normaliseNavigation(tabs, appDir, where, { pages, entryPoint }) {
+  if (!Array.isArray(tabs) || tabs.length === 0) return null;
+
+  const kept = [];
+  for (const [i, tab] of tabs.entries()) {
+    const at = `${where} navigation[${i}]`;
+    if (typeof tab?.title !== 'string' || typeof tab?.path !== 'string') {
+      throw new Error(`${at} needs a "title" and a "path".`);
+    }
+    if (typeof tab.description !== 'string' || tab.description.trim() === '') {
+      throw new Error(`${at} ("${tab.title}") needs a "description".`);
+    }
+    if (!Number.isInteger(tab.order)) {
+      throw new Error(`${at} ("${tab.title}") needs an integer "order".`);
+    }
+    assertAppRelative(tab.path, at, tab.title);
+    if (!existsSync(join(appDir, tab.path))) {
+      throw new Error(`${at} ("${tab.title}") points at "${tab.path}", which is not in the artifact.`);
+    }
+    // `pages`, when present, is the whole route list (plus the entry point at
+    // the app root): a file outside it exists but has no built route.
+    const routed = !Array.isArray(pages) || pages.length === 0
+      || tab.path === entryPoint || pages.some((page) => page.path === tab.path);
+    if (!routed) {
+      throw new Error(`${at} ("${tab.title}") points at "${tab.path}", which is not in "pages", so no page is built for it.`);
+    }
+    kept.push({
+      title:       tab.title,
+      description: tab.description.trim(),
+      path:        tab.path,
+      order:       tab.order,
+      icon:        ICONS.includes(tab.icon) ? tab.icon : null,
+      badge:       typeof tab.badge === 'string' && tab.badge.trim() !== '' ? tab.badge.trim() : null,
+    });
   }
   return kept.sort((a, b) => a.order - b.order);
 }

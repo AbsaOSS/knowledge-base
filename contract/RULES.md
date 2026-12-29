@@ -42,10 +42,12 @@ logs the findings. A strict (production) build refuses an artifact with an error
 |---|---|---|
 | [KB-MAN-001](#kb-man-001--kb-docsjson-exists-and-satisfies-the-schema) | error | kb-docs.json exists and satisfies the schema |
 | [KB-ART-001](#kb-art-001--the-entry-point-exists-in-the-built-output) | error | The entry point exists in the built output |
-| [KB-ART-002](#kb-art-002--every-pages-entry-exists-in-the-built-output) | error | Every pages entry exists in the built output |
+| [KB-ART-002](#kb-art-002--every-pages-entry-and-navigation-tab-exists-in-the-built-output) | error | Every pages entry and navigation tab exists in the built output |
 | [KB-ART-003](#kb-art-003--each-app-contains-html) | error | Each app contains HTML |
 | [KB-ART-004](#kb-art-004--the-artifact-is-at-most-20-mb) | warning | The artifact is at most 20 MB |
 | [KB-ART-005](#kb-art-005--the-artifact-is-at-most-100-mb) | error | The artifact is at most 100 MB |
+| [KB-ART-006](#kb-art-006--every-navigation-tab-has-a-built-page) | error | Every navigation tab has a built page |
+| [KB-ART-007](#kb-art-007--the-navigation-tabs-are-well-formed) | warning | The navigation tabs are well-formed |
 | [KB-HTML-001](#kb-html-001--every-page-is-marked-headless) | error | Every page is marked headless |
 | [KB-HTML-002](#kb-html-002--no-base-element) | error | No `<base>` element |
 | [KB-HTML-003](#kb-html-003--no-root-relative-urls) | error | No root-relative URLs |
@@ -80,12 +82,13 @@ Each app's `entryPoint` (default `index.html`) must exist in that app's built di
 Usually the action's `dist` input points at the wrong directory, or — with several apps —
 `dist` does not hold one subdirectory per slug.
 
-### KB-ART-002 — Every pages entry exists in the built output
+### KB-ART-002 — Every pages entry and navigation tab exists in the built output
 
 **Severity:** error
 
-When an app lists `pages`, every `path` must exist. The list is the authoritative route
-table; a missing page is a broken navigation entry.
+When an app lists `pages` or `navigation`, every `path` must exist. The `pages` list is the
+authoritative route table and a `navigation` tab is a masthead link; a missing file is a
+broken link either way.
 
 ### KB-ART-003 — Each app contains HTML
 
@@ -108,6 +111,23 @@ and vendored toolchains are the usual cause.
 Over 100 MB the action refuses to publish. It is also GitHub's per-asset release limit.
 
 ## HTML
+
+### KB-ART-006 — Every navigation tab has a built page
+
+**Severity:** error
+
+When an app lists `pages`, only those pages (and the entry point, at the app root) are
+built. A `navigation` tab whose `path` is not among them exists on disk but links to a
+page the knowledge base never builds, and the knowledge base build rejects it. Add the
+page to `pages`, or point the tab at one that is listed.
+
+### KB-ART-007 — The navigation tabs are well-formed
+
+**Severity:** warning
+
+Warns when two tabs share an `order` (their position is undefined) or when more than eight
+tabs are listed (the rest collapse into a "More" dropdown). Treat the second as a signal to
+merge tabs or move content to a sidebar.
 
 ### KB-HTML-001 — Every page is marked headless
 
