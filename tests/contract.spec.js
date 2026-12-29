@@ -117,6 +117,7 @@ test.describe('kb-docs.schema.json rejects', () => {
     ['an unknown page field', withApp(a => { a.pages[0].icon = 'cube'; })],
     ['a navigation tab with no description', withApp(a => { a.navigation = [{ title: 'Guides', path: 'index.html', order: 1 }]; })],
     ['a navigation tab with an empty description', withApp(a => { a.navigation = [{ title: 'Guides', description: '', path: 'index.html', order: 1 }]; })],
+    ['a navigation tab with a whitespace-only description', withApp(a => { a.navigation = [{ title: 'Guides', description: '   ', path: 'index.html', order: 1 }]; })],
     ['a navigation tab title over 32 characters', withApp(a => { a.navigation = [{ title: 'T'.repeat(33), description: 'Guides.', path: 'index.html', order: 1 }]; })],
     ['a navigation tab with a section', withApp(a => { a.navigation = [{ title: 'Guides', description: 'Guides.', path: 'index.html', order: 1, section: 'Guide' }]; })],
     ['a navigation tab with an unknown icon', withApp(a => { a.navigation = [{ title: 'Guides', description: 'Guides.', path: 'index.html', order: 1, icon: 'rocket' }]; })],

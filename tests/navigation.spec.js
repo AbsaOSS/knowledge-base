@@ -8,6 +8,10 @@
  */
 
 import { test, expect } from '@playwright/test';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expandManifest } from '../src/utils/registry.js';
 import { buildNavigation, navigationFor, pageRelDir, routeHref, routePathHref } from '../src/utils/navigation.js';
 
 const BASE = '/knowledge-base';
@@ -97,5 +101,55 @@ test.describe('navigationFor', () => {
     expect(navigationFor(apps, BASE)).toBe(navigationFor(apps, BASE));
     expect(navigationFor(apps, '/other')[0].href).toBe('/other/a/');
     expect(navigationFor([...apps], BASE)).not.toBe(navigationFor(apps, BASE));
+  });
+});
+
+test.describe('a tab must land on a built page', () => {
+  test('a tab on an entry point that pages leaves out lands on the app root, where it is built', () => {
+    const [app] = buildNavigation([{
+      slug: 'app', name: 'App', entryPoint: 'start/index.html',
+      pages: [{ title: 'Guide', path: 'guide/index.html', order: 0 }],
+      navigation: [{ title: 'Start', description: 'Start here.', path: 'start/index.html', order: 0 }],
+    }], BASE);
+    expect(app.tabs[0].href).toBe('/knowledge-base/app/');
+  });
+
+  /** An artifact on disk with the given files and one app carrying `extra`. */
+  function expand(files, extra) {
+    const root = mkdtempSync(join(tmpdir(), 'kb-nav-'));
+    for (const file of files) {
+      mkdirSync(join(root, 'app', file, '..'), { recursive: true });
+      writeFileSync(join(root, 'app', file), '<html></html>');
+    }
+    mkdirSync(join(root, 'other'), { recursive: true });
+    writeFileSync(join(root, 'other', 'index.html'), '<html></html>');
+    const app = { slug: 'app', name: 'App', description: 'An app for tests.', ...extra };
+    return () => expandManifest({ prebuilt: 'a.tar.gz' }, { kbVersion: '1', apps: [app] }, root);
+  }
+  const tab = (path, extra = {}) => ({ title: 'Tab', description: 'What it holds.', path, order: 0, ...extra });
+
+  test('a tab outside the pages list is refused: the file exists but no page is built for it', () => {
+    const run = expand(['index.html', 'extra/index.html'], {
+      pages: [{ title: 'Home', path: 'index.html', order: 0 }],
+      navigation: [tab('extra/index.html')],
+    });
+    expect(run).toThrow(/not in "pages", so no page is built for it/);
+  });
+
+  test('a tab on a listed page or on the entry point is accepted', () => {
+    const files = ['index.html', 'guide/index.html'];
+    const pages = [{ title: 'Guide', path: 'guide/index.html', order: 0 }];
+    expect(expand(files, { pages, navigation: [tab('guide/index.html')] })).not.toThrow();
+    expect(expand(files, { pages, navigation: [tab('index.html')] })).not.toThrow();
+  });
+
+  test('a tab path that leaves the app directory is refused, even where the target exists', () => {
+    for (const path of ['../other/index.html', '/other/index.html', 'docs\\..\\index.html']) {
+      expect(expand(['index.html'], { navigation: [tab(path)] }), path).toThrow(/must stay inside the app's directory/);
+    }
+  });
+
+  test('a whitespace-only description is refused', () => {
+    expect(expand(['index.html'], { navigation: [tab('index.html', { description: '   ' })] })).toThrow(/needs a "description"/);
   });
 });

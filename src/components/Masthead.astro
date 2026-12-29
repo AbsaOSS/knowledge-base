@@ -59,6 +59,8 @@ const activeTab = tabs
   .filter((tab) => tab.href === currentPath || (tab.href !== app?.href && currentPath.startsWith(tab.href)))
   .sort((a, b) => b.href.length - a.href.length)[0];
 const isActive = (tab: (typeof tabs)[number]) => tab === activeTab;
+/** On a page below a tab, the select's own value must not equal the tab: choosing it again would fire no change. */
+const onTabLanding = !!activeTab && activeTab.href === currentPath;
 const overflowHoldsActive = !!activeTab && overflowTabs.includes(activeTab);
 /** The app's own link is the current page only when no tab below it is. */
 const appIsPage = !!app && app.href === currentPath && !activeTab;
@@ -99,7 +101,7 @@ const selectLabel = app ? `${app.name} sections` : undefined;
       <ul class="kb-nav-bar" role="list">
         {app && (
           <li class="kb-nav-scope">
-            <a class:list={['kb-masthead-link', 'kb-nav-app-link', { active: appIsPage }]} href={app.href} aria-current={appIsPage ? 'page' : 'true'}>
+            <a class:list={['kb-masthead-link', 'kb-nav-app-link', { active: appIsPage }]} href={app.href} aria-current={appIsPage ? 'page' : undefined}>
               <AppIcon icon={app.icon} size={14} />
               <span>{app.name}</span>
             </a>
@@ -108,15 +110,16 @@ const selectLabel = app ? `${app.name} sections` : undefined;
             )}
           </li>
         )}
-        {visibleTabs.map((tab) => (
+        {visibleTabs.map((tab, i) => (
           <li class="kb-nav-item">
-            <a class:list={['kb-nav-tab', { active: isActive(tab) }]} data-kb-tab href={tab.href} title={tab.description} aria-current={isActive(tab) ? 'page' : undefined}>
+            <a class:list={['kb-nav-tab', { active: isActive(tab) }]} data-kb-tab href={tab.href} title={tab.description} aria-describedby={`kb-tab-desc-${i}`} aria-current={isActive(tab) ? 'page' : undefined}>
               <span class="kb-nav-tab-label">
                 {tab.icon && <AppIcon icon={tab.icon} size={14} />}
                 <span>{tab.title}</span>
                 {tab.badge && <span class="kb-nav-tab-badge">{tab.badge}</span>}
               </span>
             </a>
+            <span id={`kb-tab-desc-${i}`} hidden>{tab.description}</span>
           </li>
         ))}
         {overflowTabs.length > 0 && (
@@ -149,18 +152,25 @@ const selectLabel = app ? `${app.name} sections` : undefined;
       {/* Narrower screens: where you are, and the tabs as one select. */}
       <div class="kb-nav-compact">
         {app && (
-          <a class:list={['kb-masthead-link', 'kb-nav-app-link', 'kb-nav-crumb', { active: appIsPage }]} href={app.href} aria-current={appIsPage ? 'page' : 'true'}>
+          <a class:list={['kb-masthead-link', 'kb-nav-app-link', 'kb-nav-crumb', { active: appIsPage }]} href={app.href} aria-current={appIsPage ? 'page' : undefined}>
             <AppIcon icon={app.icon} size={14} />
             <span class="kb-nav-crumb-text">{app.name}</span>
           </a>
         )}
         {tabs.length > 0 && (
           <select class="kb-nav-select" data-kb-tab-select aria-label={selectLabel}>
-            {!activeTab && <option value="" selected disabled>Choose a section</option>}
+            {!onTabLanding && <option value="" selected disabled>{activeTab ? tabLabel(activeTab) : 'Choose a section'}</option>}
             {tabs.map((tab) => (
-              <option value={tab.href} selected={isActive(tab)}>{tabLabel(tab)} — {tab.description}</option>
+              <option value={tab.href} selected={onTabLanding && isActive(tab)}>{tabLabel(tab)} — {tab.description}</option>
             ))}
           </select>
+          <noscript>
+            <ul class="kb-nav-noscript" role="list">
+              {tabs.map((tab) => (
+                <li><a href={tab.href} aria-current={isActive(tab) ? 'page' : undefined}>{tab.title}</a></li>
+              ))}
+            </ul>
+          </noscript>
         )}
       </div>
     </nav>

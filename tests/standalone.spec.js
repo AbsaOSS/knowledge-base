@@ -466,6 +466,22 @@ test.describe('Masthead tabs', () => {
     }
   });
 
+  test('1024px: eight tabs with maximum-length badges still fit on one row', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await page.goto(HANDBOOK);
+    await page.evaluate(() => {
+      for (const label of document.querySelectorAll('.kb-nav-bar a.kb-nav-tab .kb-nav-tab-label')) {
+        const badge = document.createElement('span');
+        badge.className = 'kb-nav-tab-badge';
+        badge.textContent = 'B'.repeat(16);
+        label.append(badge);
+      }
+    });
+    const { scroll, clipped } = await overflow(page);
+    // The closed More panel is measured too, and it flips only once it opens.
+    expect({ scroll, clipped: clipped.filter((label) => !label.startsWith('FAQ')) }).toEqual({ scroll: 0, clipped: [] });
+  });
+
   test('each tab carries its description as a hover hint, and the current tab is marked', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/knowledge-base/guide-mirror/docs/adding-pages/');
@@ -549,6 +565,14 @@ test.describe('Masthead tabs', () => {
     await page.goto('/knowledge-base/');
     await expect(page.locator('a.kb-card[data-kb-app-card="guide-mirror"]')).toHaveAttribute('href', '/knowledge-base/guide-mirror/docs/adding-pages/');
     await expect(page.locator('a.kb-card[data-kb-app-card="user-guide"]')).toHaveAttribute('href', '/knowledge-base/user-guide/');
+  });
+
+  test('a remembered tab the app no longer has does not send the catalog card to a missing page', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/knowledge-base/');
+    await page.evaluate(() => localStorage.setItem('kb:last-tab:guide-mirror', '/knowledge-base/guide-mirror/docs/removed-tab/'));
+    await page.goto('/knowledge-base/');
+    await expect(page.locator('a.kb-card[data-kb-app-card="guide-mirror"]')).toHaveAttribute('href', '/knowledge-base/guide-mirror/');
   });
 
   test('more than eight tabs: eight show and the rest sit in a More dropdown that works from the keyboard', async ({ page }) => {

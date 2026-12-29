@@ -49,6 +49,17 @@ export function routeHref(base, slug, relDir = '') {
   return routePathHref(base, relDir ? `${slug}/${relDir}` : slug);
 }
 
+/**
+ * An entry point the manifest's `pages` leaves out is built at the app root,
+ * not at its own directory, so a tab pointing at it lands on the root.
+ */
+function tabRelDir(app, path) {
+  const entryPoint = app.entryPoint ?? 'index.html';
+  const listed = Array.isArray(app.pages) && app.pages.some((page) => page.path === path);
+  const isOmittedEntryPoint = Array.isArray(app.pages) && app.pages.length > 0 && !listed && path === entryPoint;
+  return isOmittedEntryPoint ? '' : pageRelDir(path);
+}
+
 /** @typedef {{ title: string, description: string, href: string, icon: string | null, badge: string | null }} NavTab */
 /** @typedef {{ slug: string, name: string, icon: string, href: string, tabs: NavTab[] }} NavApp */
 
@@ -73,7 +84,7 @@ export function buildNavigation(apps, base) {
       .map((tab) => ({
         title:       tab.title,
         description: tab.description,
-        href:        routeHref(base, app.slug, pageRelDir(tab.path)),
+        href:        routeHref(base, app.slug, tabRelDir(app, tab.path)),
         icon:        tab.icon ?? null,
         badge:       tab.badge ?? null,
       }));

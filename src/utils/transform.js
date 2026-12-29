@@ -186,7 +186,7 @@ export { isThemeBootstrap };
 export function transformSubAppHtml(html, slug, fileRelDir, prefix, routePath = [slug, fileRelDir].filter(Boolean).join('/')) {
   // Encoded: the directory is a file path, and the base is used as a URL.
   const base = `/${prefix}/${slug}/${fileRelDir ? encodePath(fileRelDir) + '/' : ''}`;
-  const pagePath = `/${prefix}/${routePath}/`;
+  const pagePath = `/${prefix}/${encodePath(routePath)}/`;
 
   // parse() always yields html > head + body, so a document that ships no
   // explicit <body> is split the same way a browser would split it — no

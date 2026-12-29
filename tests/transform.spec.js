@@ -280,6 +280,12 @@ test.describe('sub-app CSS layering', () => {
     expect(bodyHtml).toContain('<use href="#icon">');
   });
 
+  test('a route with a URL delimiter keeps heading links on the page, not in a fragment', () => {
+    const html = doc('<a href="#section">section</a>');
+    const { bodyHtml } = transformSubAppHtml(html, SLUG, 'topics#faq', PREFIX, 'demo/topics#faq');
+    expect(bodyHtml).toContain('href="/knowledge-base/demo/topics%23faq/#section"');
+  });
+
   test('does not rewrite markup quoted in prose or comments', () => {
     const { bodyHtml } = run(doc(
       '<pre><code>&lt;a href="/docs/api"&gt;API&lt;/a&gt;</code></pre>' +

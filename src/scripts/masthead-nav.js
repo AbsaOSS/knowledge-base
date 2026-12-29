@@ -50,14 +50,21 @@ function place(details) {
 function wireOutsideClicks(doc) {
   if (!doc || wiredDocs.has(doc)) return;
   wiredDocs.add(doc);
-  doc.addEventListener('click', (event) => {
+  const onOutsideClick = (event) => {
     const masthead = document.getElementById('kb-masthead');
     if (!masthead) return;
     const path = event.composedPath();
     for (const details of masthead.querySelectorAll(OPEN)) {
       if (!path.includes(details)) close(details, false);
     }
-  });
+  };
+  doc.addEventListener('click', onOutsideClick);
+  // This module's own document (reframed's iframe) is discarded on unmount, but
+  // the host document it listens on is not: leaving would keep the iframe alive.
+  window.addEventListener('pagehide', () => {
+    doc.removeEventListener('click', onOutsideClick);
+    wiredDocs.delete(doc);
+  }, { once: true });
 }
 
 const lastTabKey = (slug) => `kb:last-tab:${slug}`;
@@ -76,7 +83,8 @@ function restoreLastTabs() {
   for (const card of document.querySelectorAll('a[data-kb-app-card]')) {
     const root = card.getAttribute('href');
     const last = recall(card.dataset.kbAppCard);
-    if (last && root && last.startsWith(root)) card.setAttribute('href', last);
+    const known = (card.dataset.kbAppTabs ?? '').split(' ');
+    if (last && root && last.startsWith(root) && known.includes(last)) card.setAttribute('href', last);
   }
 }
 

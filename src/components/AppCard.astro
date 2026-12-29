@@ -1,6 +1,8 @@
 ---
 // src/components/AppCard.astro
 import AppIcon from './AppIcon.astro';
+import { loadRegistry } from '../utils/apps.js';
+import { navigationFor } from '../utils/navigation.js';
 
 interface Props {
   app: {
@@ -17,10 +19,14 @@ interface Props {
 
 const { app, delay = 0, base = '/knowledge-base' } = Astro.props;
 const href = `${base}/${app.slug}/`;
+// The tab URLs the card may reopen on: a remembered tab the publisher has since
+// removed or renamed must fall back to the app root, not to a 404.
+const knownTabs = (navigationFor(loadRegistry(process.cwd()), base).find((entry) => entry.slug === app.slug)?.tabs ?? [])
+  .map((tab) => tab.href).join(' ');
 const delayClass = delay > 0 && delay <= 4 ? ` delay-${delay}` : '';
 ---
 
-<a href={href} data-kb-app={app.slug} data-kb-app-card={app.slug} class={`kb-card animate-fade-up${delayClass}`} aria-label={app.name}>
+<a href={href} data-kb-app={app.slug} data-kb-app-card={app.slug} data-kb-app-tabs={knownTabs} class={`kb-card animate-fade-up${delayClass}`} aria-label={app.name}>
   <div class="kb-card-icon" style="color:var(--color-kb-500)">
     <AppIcon icon={app.icon || 'book-open'} size={20} />
   </div>

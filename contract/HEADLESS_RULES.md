@@ -104,8 +104,8 @@ The two worth reading before you start:
   Base navigation guidelines. Only entries listed here appear: a page in `pages`,
   or a crawled file, is never added on its own. Each tab needs a noun `title` and a
   one-line `description`; `icon` and `badge` are optional; the first tab is the
-  context tab; five show, the rest fall into a "More" dropdown. Absent, the
-  masthead carries only the Library and app links.
+  context tab; eight show, the rest fall into a "More" dropdown. Absent, the
+  masthead carries only the app's name.
 
 ---
 

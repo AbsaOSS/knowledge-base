@@ -77,7 +77,7 @@ At the archive root. UTF-8, no BOM.
 | `icon` | ☐ | One of the [icon set](#icon-set). Default `book-open`. |
 | `tags` | ☐ | Up to 5 strings, ≤ 32 characters each. Shown as pills on the card. |
 | `pages` | ☐ | Route manifest — see below. Absent means the knowledge base crawls `<slug>/` for HTML. |
-| `navigation` | ☐ | The masthead tabs — see below. Absent means the masthead shows no app links. |
+| `navigation` | ☐ | The masthead tabs — see below. Absent means the masthead shows the app's name and no tabs. |
 
 ### `pages`
 
@@ -88,23 +88,23 @@ title derived from the document.
 
 | Field | Required | Rules |
 |---|---|---|
-| `title` | ✅ | 1–128 characters. Link text (masthead text when used in `navigation`). |
+| `title` | ✅ | 1–128 characters. The page's title, as the knowledge base and its search index know it. A page is **not** a masthead entry: only [`navigation`](#navigation) tabs reach the masthead. |
 | `path` | ✅ | Path to the HTML file, relative to `<slug>/`. Must exist in the archive. |
 | `order` | ✅ | Integer ≥ 0. Lower sorts higher. |
-| `section` | ☐ | ≤ 64 characters. Groups this page under one masthead dropdown of that name, placed where its first page falls; without it the page is a masthead link of its own. |
+| `section` | ☐ | ≤ 64 characters. A grouping label recorded with the page (used by the search index). It does not create a masthead dropdown. |
 
 ### `navigation`
 
 The masthead tabs shown while the app is viewed, following the Knowledge Base
 navigation guidelines. **Only** entries listed here appear: neither `pages` nor a
 crawled file becomes a tab on its own. Absent means the masthead carries only the
-Library and app links.
+app's name, linked to the app root.
 
 | Field | Required | Rules |
 |---|---|---|
 | `title` | ✅ | 1–32 characters. A plain noun naming the area ("Skills", "Guidelines"), never a verb. |
-| `description` | ✅ | 1–120 characters. One line saying what the tab holds; shown under the label and beside each option in the mobile select. The build fails without it. |
-| `path` | ✅ | The tab's landing HTML file, relative to `<slug>/`. Must exist in the archive. |
+| `description` | ✅ | 1–120 characters. One line saying what the tab holds; shown as the tab's hover hint and beside each option in the mobile select and the More dropdown. Must hold a non-whitespace character; the build fails without it. |
+| `path` | ✅ | The tab's landing HTML file, relative to `<slug>/`. Must exist in the archive, stay inside the app's directory (no `..`, no leading `/`) and, when the app lists `pages`, be listed there (or be the entry point). |
 | `order` | ✅ | Integer ≥ 0. Lower sorts first. |
 | `icon` | ☐ | One of the [icon set](#icon-set), shown before the label. |
 | `badge` | ☐ | 1–16 characters, e.g. `"18"` or `"New"`, shown after the label. |
@@ -112,10 +112,18 @@ Library and app links.
 - The **first** tab is the app's context tab: what the app is and how to start.
 - Up to **eight** tabs show; a ninth onward collapse into one trailing "More"
   dropdown. Treat that as a signal to merge tabs or move content to a sidebar.
+- Tab `order` values should be unique.
 - A tab is active while the viewer is on its page or any page below its route.
 - Below 1024px the tabs become one `<select>` showing the current tab.
-- The masthead remembers the last tab per app; the catalog card opens on it.
+- The masthead remembers the last tab per app; the catalog card opens on it, and falls back to the app root when that tab no longer exists.
 - Filters, a single document and one-off actions are not tabs.
+
+A manifest generator (a script that rewrites `pages`, for example) must preserve the
+hand-maintained `navigation` key, or the tabs disappear on the next publish.
+
+`navigation` ships with the publishing actions' next tag. A consumer pinned to an older
+tag does not validate it; per [Versioning](#versioning) older tooling ignores the unknown
+key, so publishing is safe — it simply goes unchecked until the pin moves.
 
 ### Icon set
 

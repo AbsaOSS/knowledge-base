@@ -96,6 +96,29 @@ check('KB-ART-002: a pages entry that is not in the output', () => {
   expectIds(site('gone-page', { 'index.html': page() }, app), ['KB-ART-002']);
 });
 
+check('KB-ART-002: a navigation tab that is not in the output', () => {
+  const app = { ...APP, navigation: [{ title: 'Gone', description: 'x', path: 'gone/index.html', order: 1 }] };
+  const found = site('gone-tab', { 'index.html': page() }, app);
+  expectIds(found, ['KB-ART-002']);
+  assert.match(found[0].message, /navigation tab "Gone"/);
+});
+
+check('KB-ART-006: a navigation tab that pages does not list', () => {
+  const app = {
+    ...APP,
+    pages: [{ title: 'Home', path: 'index.html', order: 0 }],
+    navigation: [{ title: 'Other', description: 'x', path: 'other/index.html', order: 1 }],
+  };
+  expectIds(site('unrouted-tab', { 'index.html': page(), 'other/index.html': page() }, app), ['KB-ART-006']);
+});
+
+check('KB-ART-007: duplicate tab order, and more than eight tabs', () => {
+  const tab = (n, order) => ({ title: `T${n}`, description: 'x', path: 'index.html', order });
+  expectIds(site('dup-order', { 'index.html': page() }, { ...APP, navigation: [tab(1, 1), tab(2, 1)] }), ['KB-ART-007']);
+  const nine = Array.from({ length: 9 }, (_, n) => tab(n, n));
+  expectIds(site('nine-tabs', { 'index.html': page() }, { ...APP, navigation: nine }), ['KB-ART-007']);
+});
+
 check('KB-ART-003: no HTML at all', () => {
   expectIds(site('no-html', { 'readme.txt': 'x' }, { ...APP, entryPoint: 'readme.txt' }), ['KB-ART-003']);
 });

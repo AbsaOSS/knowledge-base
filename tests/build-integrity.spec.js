@@ -479,14 +479,14 @@ test.describe('Masthead', () => {
   test('on a tab page, that tab is active and the app is marked as holding it', () => {
     const html = bar(read('guide-mirror/docs/adding-pages/index.html'));
     expect(tabs(html).filter((t) => t.active).map((t) => t.title)).toEqual(['Adding Pages']);
-    expect(current(html).map((c) => c.replace(/(page → \w[\w ]*?)(Create|What|How|Change)[\s\S]*/, '$1'))).toEqual(['true → Guide Mirror', 'page → Adding Pages']);
+    expect(current(html).map((c) => c.replace(/(page → \w[\w ]*?)(Create|What|How|Change)[\s\S]*/, '$1'))).toEqual(['page → Adding Pages']);
     // The app root is the Showcase tab here, so that tab is the active one.
     expect(tabs(bar(read('guide-mirror/index.html'))).filter((t) => t.active).map((t) => t.title)).toEqual(['Showcase']);
   });
 
-  test('without a manifest, the app is the current page at its root and holds it deeper in', () => {
+  test('without a manifest, the app is the current page at its root and has nothing marked current deeper in', () => {
     expect(current(bar(read('user-guide/index.html')))).toEqual(['page → User Guide']);
-    expect(current(bar(read('user-guide/docs/index.html')))).toEqual(['true → User Guide']);
+    expect(current(bar(read('user-guide/docs/index.html')))).toEqual([]);
     expect(current(bar(read('external-docs/index.html')))).toEqual(['page → External Docs']);
     // Expanded single-page docs are ordinary apps as far as the masthead cares.
     expect(current(bar(read('platform-overview/index.html')))).toEqual(['page → Platform Overview']);
@@ -497,6 +497,15 @@ test.describe('Masthead', () => {
     expect(html).toMatch(/<select class="kb-nav-select" data-kb-tab-select aria-label="Guide Mirror sections"/);
     expect(options(html)).toEqual(MIRROR_TABS.map(([title, href, description]) => [href, href.endsWith('/docs/'), `${title} — ${description}`]));
     expect(html).not.toContain('popovertarget');
+  });
+
+  test('every wide-bar tab has its description as an accessible description, and the compact bar has a no-script list', () => {
+    const html = read('guide-mirror/index.html');
+    for (const [, , description] of MIRROR_TABS) {
+      expect(html).toContain(`>${description}</span>`);
+    }
+    expect(html).toMatch(/aria-describedby="kb-tab-desc-0"/);
+    expect(html).toMatch(/<noscript>\s*<ul class="kb-nav-noscript"/);
   });
 
   test('all masthead links are absolute /knowledge-base/ paths', () => {

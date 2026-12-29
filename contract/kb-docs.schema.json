@@ -77,7 +77,7 @@
         "navigation": {
           "type": "array",
           "minItems": 1,
-          "description": "The masthead tabs shown while the app is viewed, in `order`. Only entries listed here appear; a page in `pages` or a crawled file is not added automatically. The first tab is the app's context tab. Up to five show as tabs; a sixth and beyond collapse into a trailing More dropdown.",
+          "description": "The masthead tabs shown while the app is viewed, in `order`. Only entries listed here appear; a page in `pages` or a crawled file is not added automatically. The first tab is the app's context tab. Up to eight show as tabs; a ninth and beyond collapse into a trailing More dropdown.",
           "items": { "$ref": "#/definitions/tab" }
         }
       }
@@ -97,7 +97,8 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 120,
-          "description": "One-line hint of what the tab contains. Mandatory: it is shown under the label and beside each option in the mobile select."
+          "pattern": "\\S",
+          "description": "One-line hint of what the tab contains. Mandatory: it is the tab's hover hint and shows beside each option in the mobile select and the More dropdown. Must hold a non-whitespace character."
         },
         "path": {
           "type": "string",
