@@ -471,6 +471,7 @@ test.describe('Masthead tabs', () => {
     await page.goto(HANDBOOK);
     await page.evaluate(() => {
       for (const label of document.querySelectorAll('.kb-nav-bar a.kb-nav-tab .kb-nav-tab-label')) {
+        label.querySelector('.kb-nav-tab-badge')?.remove();
         const badge = document.createElement('span');
         badge.className = 'kb-nav-tab-badge';
         badge.textContent = 'B'.repeat(16);

@@ -309,8 +309,9 @@ body, wf-body {
 .kb-nav-bar > li { min-width: 0; max-width: 100%; }
 .kb-nav-bar { align-items: stretch; }
 .kb-nav-bar .kb-nav-tab { padding-inline: 0.5rem; }
+.kb-nav-bar > li:has(.kb-nav-dropdown) { flex-shrink: 0; }
 .kb-nav-bar > .kb-nav-item { display: flex; }
-.kb-nav-bar .kb-nav-item > .kb-nav-tab { box-sizing: border-box; width: 100%; justify-content: center; }
+.kb-nav-bar .kb-nav-item > .kb-nav-tab { box-sizing: border-box; width: 100%; min-width: 0; justify-content: center; }
 .kb-nav-bar .kb-masthead-link { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kb-nav-bar .kb-masthead-link > span { min-width: 0; }
 
